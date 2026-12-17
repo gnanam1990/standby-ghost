@@ -2,11 +2,12 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import type { AppConfig } from '../config.js';
+import { DEFAULT_ASK, type AppConfig } from '../config.js';
 import { HttpError, readBody, Router, sendError, sendJson } from './router.js';
 import { registerScriptRoutes } from './routes/scripts.js';
 import { registerRoomRoutes } from './routes/rooms.js';
 import { registerRehearsalRoutes } from './routes/rehearsal.js';
+import { registerAskRoutes } from './routes/ask.js';
 import { RoomBus } from '../bus.js';
 import { attachWebSocket } from '../ws.js';
 
@@ -51,6 +52,7 @@ export async function startServer(
   registerScriptRoutes(router, db);
   registerRoomRoutes(router, db, bus);
   registerRehearsalRoutes(router, db, bus);
+  registerAskRoutes(router, db, { ...DEFAULT_ASK, ...config.ask });
 
   const server = http.createServer(async (req, res) => {
     try {

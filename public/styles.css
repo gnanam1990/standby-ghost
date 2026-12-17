@@ -120,3 +120,25 @@ a { color: var(--focus); }
   }
 }
 #timeline svg { max-width: 100%; height: auto; }
+
+/* Ask island (OpenUI). Same tokens as the rest of the review page. */
+.ask-grow { flex: 1 1 18rem; }
+.ask-grow input { width: 100%; }
+.ask-suggestions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+.ask-suggestions button { font-size: 0.8rem; border-radius: 999px; padding: 0.25rem 0.7rem; }
+.ask-asked { margin: 0.75rem 0 0.25rem; }
+.badge.ask-replay { border-color: var(--accent); color: var(--accent); }
+.badge.ask-live { border-color: var(--ok); color: var(--ok); }
+.badge.ask-proposal { border-color: var(--focus); color: var(--focus); }
+.ask-answer h3 { margin-top: 0.5rem; }
+.ask-card { background: #181b20; }
+.ask-card-title { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.ask-big { font-size: 1.1rem; margin: 0 0 0.4rem; }
+.ask-note { display: flex; gap: 0.5rem; align-items: flex-start; border-left: 4px solid var(--line); background: #181b20; padding: 0.6rem 0.75rem; border-radius: 0.35rem; }
+.ask-note.warn { border-left-color: var(--accent); }
+.ask-note.ok { border-left-color: var(--ok); }
+.ask-note-mark { font-weight: 700; width: 1rem; text-align: center; }
+.ask-table tr.ask-wrong td { color: var(--bad); }
+.ask-table tr.ask-changed td { background: rgba(122, 184, 255, 0.08); }
+.ask-propose { margin-top: 0.75rem; }
+.ask-source { white-space: pre-wrap; overflow: auto; background: #121418; padding: 0.6rem; border-radius: 0.35rem; }
