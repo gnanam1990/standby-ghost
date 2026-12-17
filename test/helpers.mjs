@@ -15,10 +15,13 @@ export function tmpDir() {
   return mkdtempSync(path.join(tmpdir(), 'sg-test-'));
 }
 
-export async function spawnApp({ dbPath } = {}) {
+export async function spawnApp({ dbPath, ask } = {}) {
   const dir = tmpDir();
   const db = openDatabase(dbPath ?? path.join(dir, 'test.db'));
-  const handle = await startServer({ port: 0, dbPath: dbPath ?? ':memory:', staticDir: path.join(repoRoot, 'public') }, db);
+  const handle = await startServer(
+    { port: 0, dbPath: dbPath ?? ':memory:', staticDir: path.join(repoRoot, 'public'), ...(ask ? { ask } : {}) },
+    db,
+  );
   const base = `http://127.0.0.1:${handle.port}`;
   return {
     base,

@@ -7,8 +7,18 @@ const prodParam = params.get('prod');
 let session = null;
 let roomId = null;
 
+// The demo seed prints an owner link with the token in the fragment, which
+// never reaches the server. Keep it for this tab only, then drop it from the URL.
+const hashOwner = new URLSearchParams(location.hash.slice(1)).get('owner');
+if (hashOwner) {
+  if (prodParam) sessionStorage.setItem(`owner:${prodParam}`, hashOwner);
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
 async function init() {
   const found = await sessionForTake(takeId);
+  // A null session still reads explicitly public demo takes.
+  const publicRead = !!found && !found.session;
   if (found) {
     session = found.session;
     roomId = found.take.roomId;
@@ -25,7 +35,7 @@ async function init() {
       }
     }
   }
-  if (!session) {
+  if (!session && !publicRead) {
     $('review-sub').textContent = 'Take unavailable — owner or room role required.';
     return;
   }
@@ -35,8 +45,14 @@ async function init() {
     return;
   }
   render(res.data.replay);
-  await initCompare();
-  await initHandoff(res.data.replay);
+  try {
+    await initCompare();
+    await initHandoff(res.data.replay);
+  } finally {
+    // Announced only after the handoff form is ready, so a proposal loaded
+    // from Ask is never overwritten by the form's first export.
+    announceToAsk();
+  }
 }
 
 function render(replay) {
@@ -191,6 +207,36 @@ function renderUnresolved(replay) {
   }
 }
 
+// --- Ask island (OpenUI) ----------------------------------------------------
+
+// The island asks read-only questions with the same take and credentials.
+// The token stays in this closure, never on a global; the island may load
+// before or after this page script, so it also asks with sg:ask-ready.
+let askContext = null;
+function announceToAsk() {
+  // A verified owner token wins, so the owner sees the proposal action even
+  // when this browser also holds a room seat.
+  askContext = { takeId, token: ownerVerified ? ownerToken : session };
+  document.dispatchEvent(new CustomEvent('sg:review-ready', { detail: askContext }));
+}
+document.addEventListener('sg:ask-ready', () => {
+  if (askContext) document.dispatchEvent(new CustomEvent('sg:review-ready', { detail: askContext }));
+});
+
+// The island's only action: load a code-built proposed sheet into the
+// owner's existing form. Nothing is saved until the owner adds an approval
+// note and presses "Create reviewed revision".
+document.addEventListener('sg:propose-revision', (e) => {
+  const csv = e.detail?.csv;
+  if (typeof csv !== 'string' || $('handoff-section').hidden) return;
+  $('rev-csv').value = csv;
+  $('rev-status').textContent =
+    'Proposed sheet loaded. Review it, add the approval note, then create the revision.';
+  $('rev-status').className = 'status-line';
+  $('handoff-section').scrollIntoView({ block: 'start' });
+  $('rev-note').focus({ preventScroll: true });
+});
+
 // --- take comparison (FR-12) ------------------------------------------------
 
 let roomTakes = [];
@@ -232,6 +278,7 @@ $('compare-btn').addEventListener('click', async () => {
 // --- reviewed revision handoff (FR-11) --------------------------------------
 
 let ownerToken = null;
+let ownerVerified = false;
 let prodId = null;
 
 async function initHandoff(replay) {
@@ -239,6 +286,8 @@ async function initHandoff(replay) {
   if (!prodId) return;
   ownerToken = sessionStorage.getItem(`owner:${prodId}`);
   if (!ownerToken) return; // desks see the review but not the owner handoff
+  ownerVerified = (await api('GET', `/api/takes/${takeId}`, null, ownerToken)).ok;
+  if (!ownerVerified) return;
   $('handoff-section').hidden = false;
   const res = await fetch(`/api/scripts/${replay.scriptRevisionId}/export.csv`, {
     headers: { authorization: `Bearer ${ownerToken}` },

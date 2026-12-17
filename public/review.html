@@ -12,6 +12,11 @@
   <p id="review-sub"></p>
 </header>
 <main>
+  <section aria-labelledby="ask-h" id="ask-section" hidden>
+    <h2 id="ask-h">Ask about this take</h2>
+    <div id="ask-root"></div>
+  </section>
+
   <section aria-labelledby="overlay-h">
     <h2 id="overlay-h">Ghost overlay — planned vs actual</h2>
     <p class="muted small">Dashed track: planned calling order. Solid track: what was actually recorded.
@@ -68,5 +73,6 @@
   </section>
 </main>
 <script type="module" src="/review.js"></script>
+<script type="module" src="/ask/ask.js"></script>
 </body>
 </html>

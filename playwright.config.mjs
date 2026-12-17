@@ -12,6 +12,6 @@ export default defineConfig({
     url: 'http://127.0.0.1:8189/',
     reuseExistingServer: false,
     timeout: 20_000,
-    env: { PORT: '8189', SG_DB: ':memory:', SG_STATIC: 'public' },
+    env: { PORT: '8189', SG_DB: ':memory:', SG_STATIC: 'public', SG_ASK_MODE: 'replay' },
   },
 });

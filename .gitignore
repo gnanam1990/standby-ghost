@@ -9,3 +9,4 @@ data/
 test-results/
 playwright-report/
 .devin-handoff/
+public/ask/

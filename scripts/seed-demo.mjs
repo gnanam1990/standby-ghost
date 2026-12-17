@@ -11,7 +11,9 @@
  */
 import { openDatabase } from '../dist/db/database.js';
 import { createProduction, importScript } from '../dist/domain/store.js';
-import { createRoom, createInvitation } from '../dist/domain/rooms.js';
+import { createRoom, createInvitation, joinRoom } from '../dist/domain/rooms.js';
+import { createTake } from '../dist/domain/takes.js';
+import { applyCommand } from '../dist/domain/engine.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,4 +44,57 @@ for (const [role, name] of seats) {
   const { token, invitation } = createInvitation(db, room.id, role, name, 24 * 60);
   console.log(`  ${role.padEnd(7)} join: ${base}/join/${token}  (expires ${invitation.expiresAt})`);
 }
+
+// --- a recorded review for the Ask demo -------------------------------------
+// A second room with three synthetic seats and two sealed takes:
+//  take 1 diverges (copied from T-009 and the handoff spec): at the entrance
+//    the lights desk reports L1 before the sound chime S1 was called;
+//  take 2 is a clean run (copied from T-009b), so "compare" has two rows.
+const reviewRoom = createRoom(db, prod.id, imp.revision.id, 'Ask demo review room');
+const seat = {};
+for (const [role, name] of [['caller', 'Priya'], ['sound', 'Theo'], ['lights', 'June']]) {
+  const { token } = createInvitation(db, reviewRoom.id, role, name, 60);
+  const joined = joinRoom(db, token, name);
+  if (!joined.ok) {
+    console.error('demo seat failed', joined.message);
+    process.exit(1);
+  }
+  seat[role] = joined.member;
+}
+let n = 0;
+const run = (take, steps) => {
+  for (const [role, kind, cueId] of steps) {
+    applyCommand(db, take.id, seat[role], {
+      commandId: `seed-${kind}-${cueId ?? 'x'}-${n++}`,
+      epoch: 1,
+      kind,
+      ...(cueId ? { cueId } : {}),
+      payload: {},
+    });
+  }
+};
+const diverging = createTake(db, reviewRoom.id, imp.revision.id, seat.caller);
+run(diverging, [
+  ['caller', 'STANDBY', 'E1'],
+  ['caller', 'ENTRANCE', 'E1'],
+  ['caller', 'STANDBY', 'S1'],
+  ['lights', 'OBSERVED_GO', 'L1'],
+  ['caller', 'FINISH'],
+]);
+const clean = createTake(db, reviewRoom.id, imp.revision.id, seat.caller);
+run(clean, [
+  ['caller', 'STANDBY', 'E1'],
+  ['caller', 'ENTRANCE', 'E1'],
+  ['caller', 'STANDBY', 'S1'],
+  ['sound', 'ACK', 'S1'],
+  ['caller', 'GO', 'S1'],
+  ['caller', 'STANDBY', 'L1'],
+  ['caller', 'GO', 'L1'],
+  ['lights', 'OBSERVED_GO', 'L2'],
+  ['sound', 'OBSERVED_GO', 'S2'],
+  ['caller', 'FINISH'],
+]);
+console.log('Ask demo (diverging take, sealed):');
+console.log(`  public review: ${base}/review.html?take=${diverging.id}`);
+console.log(`  owner review (judge-private): ${base}/review.html?take=${diverging.id}&prod=${prod.id}#owner=${prod.ownerToken}`);
 db.close();
