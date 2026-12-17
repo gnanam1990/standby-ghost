@@ -10,6 +10,8 @@ export interface AskConfig {
   perMinute: number;
   /** Live model calls per minute across the whole server; past it, answers fall back to replay. */
   livePerMinute: number;
+  /** Live model calls per minute for anonymous readers of public demo takes, kept apart from the crew budget. */
+  livePublicPerMinute: number;
   /** Pause between streamed replay lines, so a screen visibly streams in. */
   delayMs: number;
   /** "replay" forces replay mode even when a key is set. */
@@ -23,6 +25,7 @@ export const DEFAULT_ASK: AskConfig = {
   timeoutMs: 20_000,
   perMinute: 20,
   livePerMinute: 60,
+  livePublicPerMinute: 10,
   delayMs: 60,
   forceReplay: false,
 };

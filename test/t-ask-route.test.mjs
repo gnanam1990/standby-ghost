@@ -241,3 +241,27 @@ test('ask live: a global live quota falls back to replay instead of spending mor
   assert.equal(second.done.fallback, 'live_quota');
   assert.equal(provider.seen.length, 1);
 });
+
+test('ask: on a public demo take a made-up bearer does not buy a fresh quota', async (t) => {
+  const app = await spawnApp({ ask: { perMinute: 1, delayMs: 0 } });
+  t.after(() => app.close());
+  const { take, prod } = await divergingTake(app);
+  app.db.prepare('UPDATE productions SET is_demo = 1 WHERE id = ?').run(prod.id ?? prod.productionId);
+  assert.equal((await ask(app.base, take.id, 'a', 'made-up-one')).res.status, 200);
+  assert.equal((await ask(app.base, take.id, 'b', 'made-up-two')).res.status, 429);
+  assert.equal((await ask(app.base, take.id, 'c')).res.status, 429);
+  assert.equal((await ask(app.base, take.id, 'd', prod.ownerToken)).res.status, 200);
+});
+
+test('ask live: public visitors have their own live budget and cannot spend the crew one', async (t) => {
+  const program = 'root = Answer("What went wrong first", [main])\nmain = FirstWrongCue("L1")';
+  const provider = await fakeProvider({ pieces: [program] });
+  const app = await spawnApp({ ask: liveConfig(provider.url, { livePerMinute: 1, livePublicPerMinute: 1 }) });
+  t.after(async () => { await app.close(); await provider.close(); });
+  const { take, prod } = await divergingTake(app);
+  app.db.prepare('UPDATE productions SET is_demo = 1 WHERE id = ?').run(prod.id ?? prod.productionId);
+  assert.equal((await ask(app.base, take.id, 'What went wrong?')).done.mode, 'live');
+  const publicAgain = await ask(app.base, take.id, 'What went wrong again?', 'made-up');
+  assert.equal(publicAgain.done.fallback, 'live_quota');
+  assert.equal((await ask(app.base, take.id, 'What went wrong?', prod.ownerToken)).done.mode, 'live');
+});

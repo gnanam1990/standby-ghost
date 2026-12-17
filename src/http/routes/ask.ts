@@ -58,12 +58,15 @@ function rateLimiter(perMinute: number) {
 }
 
 /**
- * Who is asking, for the rate limit: a hash of the bearer token, or the
- * remote address for anonymous readers of a public demo take. One caller
- * filling the limit cannot lock out the owner or the crew.
+ * Who is asking, for the rate limit. A verified owner or room member is keyed
+ * by a hash of their token. A public reader is keyed by remote address: on a
+ * demo take the bearer is never checked, so a made-up one must not buy a
+ * fresh quota. One caller filling the limit cannot lock out the crew.
  */
-function callerKey(token: string | null, remote: string | undefined): string {
-  return token ? `t:${createHash('sha256').update(token).digest('hex').slice(0, 32)}` : `ip:${remote ?? 'unknown'}`;
+function callerKey(viewer: AskFacts['viewer'], token: string | null, remote: string | undefined): string {
+  return viewer !== 'public' && token
+    ? `t:${createHash('sha256').update(token).digest('hex').slice(0, 32)}`
+    : `ip:${remote ?? 'unknown'}`;
 }
 
 type Send = (event: 'facts' | 'delta' | 'done', data: unknown) => void;
@@ -130,6 +133,7 @@ async function streamLive(send: Send, i: LiveInput): Promise<AskDone> {
 export function registerAskRoutes(router: Router, db: DatabaseSync, ask: AskConfig): void {
   const allow = rateLimiter(ask.perMinute);
   const allowLive = rateLimiter(ask.livePerMinute);
+  const allowLivePublic = rateLimiter(ask.livePublicPerMinute);
   const live = !ask.forceReplay && !!ask.apiKey && !!ask.model;
 
   router.add('POST', '/api/takes/:id/ask', async (ctx) => {
@@ -140,13 +144,15 @@ export function registerAskRoutes(router: Router, db: DatabaseSync, ask: AskConf
       throw new HttpError(403, 'forbidden', 'owner or authorized room role required');
     }
     const question = parseQuestion(ctx.body);
-    if (!allow(`${take.id}|${callerKey(token, ctx.req.socket.remoteAddress)}`)) throw new HttpError(429, 'rate_limited', 'Too many questions. Wait a minute.');
-
+    // Facts are a read; they come first so the limit knows who is verified.
     const { facts, names } = buildAskFacts(db, take, token);
+    if (!allow(`${take.id}|${callerKey(facts.viewer, token, ctx.req.socket.remoteAddress)}`)) {
+      throw new HttpError(429, 'rate_limited', 'Too many questions. Wait a minute.');
+    }
     const intent = classifyIntent(question);
     const digest = createHash('sha256').update(JSON.stringify(facts)).digest('hex');
     // The server-wide live budget is checked before any header, so a spent budget is never labelled live.
-    const useLive = live && allowLive('live');
+    const useLive = live && (facts.viewer === 'public' ? allowLivePublic('live') : allowLive('live'));
     const mode = useLive ? 'live' : 'replay';
     const res = ctx.res;
     res.writeHead(200, {

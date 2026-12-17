@@ -254,7 +254,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const foldText = (s: string): string => s.normalize('NFKD').replace(/[\p{Cf}\p{M}]/gu, '');
 
 const nameRe = (names: readonly string[]) => {
-  const usable = names.map((n) => foldText(n).trim()).filter((n) => n.length >= 2);
+  const usable = names.map((n) => foldText(n).trim()).filter((n) => n.length >= 1);
   return usable.length ? new RegExp(`(?<![\\p{L}\\p{N}])(${usable.map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'iu') : null;
 };
 

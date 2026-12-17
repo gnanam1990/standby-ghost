@@ -210,6 +210,7 @@ test('model input carries ids and kinds only, and fences the question', () => {
   assert.match(input, /"actions":\["ProposeRevision"\]/);
   assert.match(modelInput('q', 'sheet', makeFacts({ viewer: 'member' })), /"actions":\[\]/);
   // names typed into the question are scrubbed before it leaves the server
+  assert.doesNotMatch(modelInput('Did Q fire the chime?', 'divergence', facts, ['Q']), /\bQ\b/);
   const named = modelInput('Did june fire L1 before Theo?', 'divergence', facts, NAMES.names);
   assert.match(named, /^<untrusted>Did someone fire L1 before someone\?<\/untrusted>/);
 });

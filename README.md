@@ -117,9 +117,10 @@ room seat, or a public demo production). The response is server-sent events
   Anything else falls back to the code-built screen, labelled
   "model output rejected" or "model unavailable".
 - Replay is never labelled live. Each caller may ask 20 questions per take
-  per minute, so one visitor cannot lock out the crew. Live model calls are
-  capped at 60 per minute for the whole server; past that, answers come from
-  code and say so.
+  per minute, so one visitor cannot lock out the crew. Public readers are
+  counted by address, since their bearer is never checked. Live model calls
+  are capped at 60 per minute for the crew and 10 per minute for public
+  readers, kept apart; past that, answers come from code and say so.
 - Name checks fold look-alike text first (full-width letters, invisible
   characters, accents), so a hidden name is still caught.
 
