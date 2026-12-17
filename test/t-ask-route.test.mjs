@@ -4,6 +4,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { spawnApp, api, makeRehearsal, command } from './helpers.mjs';
 import { validateProgram } from '../dist/ask/program.js';
+import { streamCompletion } from '../dist/ask/live.js';
 
 // The seeded demo story, copied from T-009 and the handoff spec: at the
 // entrance the lights desk reports L1 before the sound chime S1 was called.
@@ -264,4 +265,29 @@ test('ask live: public visitors have their own live budget and cannot spend the 
   const publicAgain = await ask(app.base, take.id, 'What went wrong again?', 'made-up');
   assert.equal(publicAgain.done.fallback, 'live_quota');
   assert.equal((await ask(app.base, take.id, 'What went wrong?', prod.ownerToken)).done.mode, 'live');
+});
+
+test('live: a remote plain-http provider URL is refused before any request', async () => {
+  const realFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error('should not fetch'); };
+  try {
+    const run = streamCompletion({ baseUrl: 'http://provider.example/v1', model: 'm', apiKey: 'test-key-not-real', timeoutMs: 1000 }, 's', 'u');
+    await assert.rejects(run.next(), /https/);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('live: an endless line with no newline is cut off without waiting for the end', async (t) => {
+  const server = http.createServer((req, res) => {
+    req.resume();
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write(`data: ${'x'.repeat(200_000)}`); // never ends
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.closeAllConnections(); return new Promise((r) => server.close(r)); });
+  const run = streamCompletion({ baseUrl: `http://127.0.0.1:${server.address().port}/v1`, model: 'm', apiKey: 'k', timeoutMs: 4000 }, 's', 'u');
+  await assert.rejects(run.next(), /too large|too long/);
 });

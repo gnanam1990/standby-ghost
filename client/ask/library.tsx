@@ -146,7 +146,9 @@ const UnresolvedList = defineComponent({
   props: unresolvedListProps,
   component: function UnresolvedListView({ props }) {
     const f = useFacts();
-    const rows = (f?.unresolved ?? []).filter((u) => props.cueIds.includes(u.cueId));
+    // Keep the order the program asked for: most important first.
+    const all = f?.unresolved ?? [];
+    const rows = [...new Set(props.cueIds)].flatMap((id) => all.filter((u) => u.cueId === id));
     if (!rows.length) return null;
     return (
       <Card label="Unobserved outcomes" title="Unobserved outcomes">

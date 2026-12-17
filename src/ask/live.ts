@@ -17,6 +17,23 @@ export interface LiveOptions {
 }
 
 const MAX_STREAM_CHARS = MAX_PROGRAM_CHARS * 2;
+/** One SSE line may not grow past this, even before it parses. */
+const MAX_LINE_CHARS = 64_000;
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** The key and question go only over https; plain http is for a local stand-in. */
+function providerUrl(baseUrl: string): string {
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    throw new ProviderError('provider URL is not valid');
+  }
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK.has(url.hostname))) {
+    throw new ProviderError('provider URL must use https');
+  }
+  return `${baseUrl.replace(/\/$/, '')}/chat/completions`;
+}
 
 export class ProviderError extends Error {}
 
@@ -34,8 +51,9 @@ function deltaOf(line: string): string | null {
 }
 
 export async function* streamCompletion(o: LiveOptions, system: string, user: string): AsyncGenerator<string> {
+  const endpoint = providerUrl(o.baseUrl);
   const timeout = AbortSignal.timeout(o.timeoutMs);
-  const res = await fetch(`${o.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${o.apiKey}` },
     body: JSON.stringify({
@@ -60,6 +78,7 @@ export async function* streamCompletion(o: LiveOptions, system: string, user: st
       buffer += decoder.decode(value, { stream: !done });
       const lines = buffer.split('\n');
       buffer = done ? '' : (lines.pop() ?? '');
+      if (buffer.length > MAX_LINE_CHARS) throw new ProviderError('provider stream line too long');
       for (const line of lines) {
         const piece = deltaOf(line.trim());
         if (!piece) continue;

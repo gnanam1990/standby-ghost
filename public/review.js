@@ -45,9 +45,14 @@ async function init() {
     return;
   }
   render(res.data.replay);
-  announceToAsk();
-  await initCompare();
-  await initHandoff(res.data.replay);
+  try {
+    await initCompare();
+    await initHandoff(res.data.replay);
+  } finally {
+    // Announced only after the handoff form is ready, so a proposal loaded
+    // from Ask is never overwritten by the form's first export.
+    announceToAsk();
+  }
 }
 
 function render(replay) {
@@ -209,7 +214,9 @@ function renderUnresolved(replay) {
 // before or after this page script, so it also asks with sg:ask-ready.
 let askContext = null;
 function announceToAsk() {
-  askContext = { takeId, token: session };
+  // A verified owner token wins, so the owner sees the proposal action even
+  // when this browser also holds a room seat.
+  askContext = { takeId, token: ownerVerified ? ownerToken : session };
   document.dispatchEvent(new CustomEvent('sg:review-ready', { detail: askContext }));
 }
 document.addEventListener('sg:ask-ready', () => {
@@ -271,6 +278,7 @@ $('compare-btn').addEventListener('click', async () => {
 // --- reviewed revision handoff (FR-11) --------------------------------------
 
 let ownerToken = null;
+let ownerVerified = false;
 let prodId = null;
 
 async function initHandoff(replay) {
@@ -278,6 +286,8 @@ async function initHandoff(replay) {
   if (!prodId) return;
   ownerToken = sessionStorage.getItem(`owner:${prodId}`);
   if (!ownerToken) return; // desks see the review but not the owner handoff
+  ownerVerified = (await api('GET', `/api/takes/${takeId}`, null, ownerToken)).ok;
+  if (!ownerVerified) return;
   $('handoff-section').hidden = false;
   const res = await fetch(`/api/scripts/${replay.scriptRevisionId}/export.csv`, {
     headers: { authorization: `Bearer ${ownerToken}` },
