@@ -624,3 +624,7 @@ ol.steps strong { color: var(--text-primary); }
 .ask-region:focus { outline: none; }
 .ask-region:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--radius-card); }
 .ask-count:empty { display: none; }
+
+/* row actions never push a phone row wider than the screen: long names wrap */
+ul.rows .row-actions { min-width: 0; max-width: 100%; }
+ul.rows .row-actions button { white-space: normal; text-align: center; overflow-wrap: anywhere; max-width: 100%; }

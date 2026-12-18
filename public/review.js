@@ -83,7 +83,7 @@ function render(replay) {
 function renderFigures(replay) {
   $('kpi-planned').textContent = String(replay.expectedOrder.length);
   $('kpi-recorded').textContent = String(new Set(replay.observed.map((o) => o.cueId)).size);
-  $('kpi-unresolved').textContent = String(replay.unresolved.length);
+  $('kpi-unresolved').textContent = String(replay.unresolved.length);  // called or on standby, no outcome
   $('kpis').hidden = false;
 }
 
@@ -94,6 +94,7 @@ function renderFigures(replay) {
 function renderRecovery(replay) {
   const div = replay.firstDivergence;
   const resume = [...replay.events].reverse().find((e) => e.kind === 'RESUME');
+  const hold = [...replay.events].reverse().find((e) => e.kind === 'HOLD');
   if (div) {
     $('verdict-figure').textContent = `seq ${div.seq}`;
     $('verdict-figure-label').textContent = `first wrong cue: ${div.cueId}`;
@@ -106,6 +107,11 @@ function renderRecovery(replay) {
     setChip('recovery-chip', 'recovered', 'recovered');
     $('recovery-text').textContent =
       `The caller resumed${dest ? ` at ${dest}` : ''} at seq ${resume.seq} after a hold.`;
+  } else if (hold) {
+    setChip('recovery-chip', 'standby', 'held');
+    $('recovery-text').textContent =
+      `The caller held at seq ${hold.seq}; no resume was recorded.` +
+      (div ? ` The calling order puts ${div.violatedEdge.from} before ${div.violatedEdge.to}.` : '');
   } else if (div) {
     setChip('recovery-chip', 'standby', 'standby');
     $('recovery-text').textContent =
@@ -247,7 +253,10 @@ function renderDivergence(replay) {
     $('table-divergence').textContent = 'No divergence recorded.';
     return;
   }
-  $('verdict-h').textContent = `${div.cueId} fired before ${div.violatedEdge.from}.`;
+  // the replay proves L1 fired without its predecessor, not that both fired in that order
+  $('verdict-h').textContent = div.reason === 'skipped_predecessor'
+    ? `${div.cueId} fired after ${div.violatedEdge.from} was skipped.`
+    : `${div.cueId} fired before any recorded ${div.violatedEdge.from}.`;
   setChip('verdict-chip', 'missed', 'missed cue order');
   $('divergence-text').textContent = div.explanation;
   $('divergence-gaps').replaceChildren();

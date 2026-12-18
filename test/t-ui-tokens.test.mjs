@@ -96,7 +96,10 @@ for (const [name, t] of [['light', light], ['dark', dark]]) {
 }
 
 // a 3, 4, 6 or 8 digit hex not followed by more name characters, or a colour function
-const RAW_COLOUR = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])|\brgba?\(|\bhsla?\(/;
+// only in a value position: after `:` / `=` / `,` (optionally quoted) or later in a
+// `prop: a b #hex` declaration, so id selectors like `#fade {` or $('#add') pass
+const HEX = '#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\\w-])';
+const RAW_COLOUR = new RegExp(`(?:[:=,]\\s*['"]?|:[^;{}]*\\s)${HEX}|\\brgba?\\(|\\bhsla?\\(`);
 
 test('no raw colours outside the tokens file', () => {
   const files = [
@@ -119,7 +122,11 @@ test('the raw-colour check flags colours and passes ids', () => {
   for (const c of ['color: #fff;', 'fill="#e06c5c"', 'stroke:#9aa0a8', 'rgba(0, 0, 0, .2)', 'hsl(10 20% 30%)']) {
     assert.ok(RAW_COLOUR.test(c), c);
   }
-  for (const id of ["$('#ask-root')", '#compare-table tbody', 'href="#"', '#rev-csv']) {
+  for (const c of ['color: #fade;', "setAttribute('fill', '#e06c5c')", 'border: 1px solid #abc;']) {
+    assert.ok(RAW_COLOUR.test(c), c);
+  }
+  for (const id of ["$('#ask-root')", '#compare-table tbody', 'href="#"', '#rev-csv',
+    "document.querySelector('#add')", '.pane #fade { padding: 0; }']) {
     assert.ok(!RAW_COLOUR.test(id), id);
   }
 });

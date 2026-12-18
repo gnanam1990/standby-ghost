@@ -133,7 +133,7 @@ for (const size of SIZES) {
     const page = await ctx.newPage();
     await page.goto(`/review.html?take=${d.take.id}&prod=${d.prod.id}`);
     const verdict = page.locator('#verdict-h');
-    await expect(verdict).toHaveText('L1 fired before S1.');
+    await expect(verdict).toHaveText('L1 fired before any recorded S1.');
     const box = await verdict.boundingBox();
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
     await expect(page.locator('#verdict-chip')).toHaveText('missed cue order');

@@ -88,7 +88,7 @@ function AnswerHero({ title }: { title: string }) {
             <>
               <b>seq {d.seq}</b>
               <span>
-                first wrong cue: {d.cueId} before {d.violatedEdge.from}
+                first wrong cue: {d.cueId} (needs {d.violatedEdge.from} first)
               </span>
             </>
           ) : (
@@ -111,7 +111,7 @@ function AnswerFigures() {
   const items: [string, number][] = [
     ['Planned', f.expectedOrder.length],
     ['Recorded', recorded],
-    ['No record', f.unresolved.length],
+    ['Unresolved', f.unresolved.length],
   ];
   return (
     <div className="ask-kpis" role="group" aria-label="Take in figures">

@@ -36,7 +36,11 @@ async function loadProductions() {
     list.append(rowItem({ title: p.name, meta: 'owner on this browser', actions: [btn] }));
   }
   // public demo directory
-  const { data } = await api('GET', '/api/productions');
+  const { ok, data } = await api('GET', '/api/productions');
+  if (!ok) {
+    list.append(emptyItem('The public demo list could not be loaded. Reload to try again.'));
+    return;
+  }
   for (const p of data?.productions ?? []) {
     if (myProductions().some((x) => x.id === p.id)) continue;
     const btn = document.createElement('button');
