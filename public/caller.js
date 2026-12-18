@@ -7,7 +7,7 @@ let snapshot = null;
 let lastSeq = 0;
 
 import { sessionForTake } from '/api.js';
-import { cell, chip, cueChip, laneTag, marginCell } from '/cue.js';
+import { cell, chip, cueChip, keepFocus, laneTag, marginCell } from '/cue.js';
 
 async function init() {
   const found = await sessionForTake(takeId);
@@ -60,6 +60,12 @@ async function send(kind, cueId, payload = {}) {
 
 function renderCues() {
   const tbody = document.querySelector('#cue-table tbody');
+  keepFocus(tbody, () => buildCues(tbody));
+  $('hold-btn').disabled = snapshot.take.status !== 'active';
+  $('finish-btn').disabled = snapshot.take.status === 'sealed';
+}
+
+function buildCues(tbody) {
   tbody.replaceChildren();
   const held = snapshot.take.status === 'held';
   const sealed = snapshot.take.status === 'sealed';
@@ -84,6 +90,9 @@ function renderCues() {
       const b = document.createElement('button');
       b.textContent = label;
       b.title = title;
+      // one action per row, so focus follows the row from Standby to GO
+      b.dataset.key = c.id;
+      b.setAttribute('aria-label', `${label} ${c.id}`);
       b.disabled = disabled;
       b.addEventListener('click', () => send(kind, c.id));
       return b;
@@ -97,8 +106,6 @@ function renderCues() {
     tr.append(act);
     tbody.append(tr);
   });
-  $('hold-btn').disabled = snapshot.take.status !== 'active';
-  $('finish-btn').disabled = sealed;
 }
 
 function renderHeld() {
@@ -155,7 +162,14 @@ $('hold-btn').addEventListener('click', () => {
 });
 $('hold-confirm').addEventListener('click', async () => {
   const reason = $('hold-reason').value.trim();
-  if (!reason) return;
+  if (!reason) {
+    $('hold-reason').setAttribute('aria-invalid', 'true');
+    $('action-status').textContent = 'Write the hold reason first.';
+    $('action-status').className = 'status-line error';
+    $('hold-reason').focus();
+    return;
+  }
+  $('hold-reason').removeAttribute('aria-invalid');
   await send('HOLD', undefined, { reason });
 });
 $('skip-confirm').addEventListener('click', async () => {

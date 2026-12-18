@@ -75,6 +75,12 @@ for (const [name, t] of [['light', light], ['dark', dark]]) {
     }
     const btn = contrast(t['on-action-primary'], t['action-primary']);
     assert.ok(btn >= 4.5, `on-action-primary = ${btn.toFixed(2)}`);
+    for (const tint of ['tint-missed', 'tint-recovered', 'tint-standby', 'surface-selected', 'surface-hover']) {
+      const c = contrast(t['action-primary'], t[tint]);
+      assert.ok(c >= 4.5, `action-primary on ${tint} = ${c.toFixed(2)}`);
+      const m = contrast(t['text-muted'], t[tint]);
+      assert.ok(m >= 4.5, `text-muted on ${tint} = ${m.toFixed(2)}`);
+    }
     const cue = contrast(t['cue-light'], t['ink-bg']);
     assert.ok(cue >= 3, `cue-light on ink-bg = ${cue.toFixed(2)}`);
   });
@@ -89,6 +95,9 @@ for (const [name, t] of [['light', light], ['dark', dark]]) {
   });
 }
 
+// a 3, 4, 6 or 8 digit hex not followed by more name characters, or a colour function
+const RAW_COLOUR = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])|\brgba?\(|\bhsla?\(/;
+
 test('no raw colours outside the tokens file', () => {
   const files = [
     ...readdirSync(path.join(root, 'public'))
@@ -98,13 +107,19 @@ test('no raw colours outside the tokens file', () => {
       .filter((f) => /\.(tsx?|css)$/.test(f))
       .map((f) => path.join(root, 'client/ask', f)),
   ];
-  const raw = /#[0-9a-fA-F]{3,8}\b(?![\w-])|\brgba?\(|\bhsla?\(/;
   for (const f of files) {
     const lines = readFileSync(f, 'utf8').split('\n');
     lines.forEach((line, i) => {
-      // ids in selectors (#ask-root) and urls are not colours
-      const stripped = line.replace(/#[a-z][\w-]*[a-z_-][\w-]*/gi, '');
-      assert.ok(!raw.test(stripped), `${path.relative(root, f)}:${i + 1} has a raw colour: ${line.trim()}`);
+      assert.ok(!RAW_COLOUR.test(line), `${path.relative(root, f)}:${i + 1} has a raw colour: ${line.trim()}`);
     });
+  }
+});
+
+test('the raw-colour check flags colours and passes ids', () => {
+  for (const c of ['color: #fff;', 'fill="#e06c5c"', 'stroke:#9aa0a8', 'rgba(0, 0, 0, .2)', 'hsl(10 20% 30%)']) {
+    assert.ok(RAW_COLOUR.test(c), c);
+  }
+  for (const id of ["$('#ask-root')", '#compare-table tbody', 'href="#"', '#rev-csv']) {
+    assert.ok(!RAW_COLOUR.test(id), id);
   }
 });

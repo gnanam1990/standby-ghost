@@ -1,6 +1,6 @@
 import { api, sessionForTake } from '/api.js';
 import { outboxDecision, loadOutbox, saveOutbox, upsert } from '/outbox.js';
-import { cell, chip, emptyItem, marginCell, rowItem } from '/cue.js';
+import { cell, chip, emptyItem, keepFocus, marginCell, rowItem } from '/cue.js';
 
 const $ = (id) => document.getElementById(id);
 const takeId = new URLSearchParams(location.search).get('take');
@@ -184,6 +184,10 @@ async function flushOutbox() {
 
 function renderOutbox() {
   const list = $('outbox-list');
+  keepFocus(list, () => buildOutbox(list));
+}
+
+function buildOutbox(list) {
   list.replaceChildren();
   if (!outbox.length) {
     list.append(emptyItem('Empty — actions appear here with their delivery state.'));
@@ -197,6 +201,7 @@ function renderOutbox() {
     if (e.state === 'reconfirm') {
       const btn = document.createElement('button');
       btn.textContent = 'Reconfirm & send';
+      btn.dataset.key = e.commandId;
       btn.addEventListener('click', async () => {
         e.state = 'pending';
         e.epoch = snapshot.take.epoch;

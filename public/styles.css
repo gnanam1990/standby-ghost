@@ -290,7 +290,7 @@ th {
 }
 td.num, th.num { text-align: right; }
 tbody tr:hover > td:not(.cue-no) { background: var(--surface-hover); }
-td button { min-height: 36px; }
+td button { min-height: var(--target); }
 td .cell-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* the calling margin */
@@ -603,14 +603,24 @@ ol.steps strong { color: var(--text-primary); }
 
 /* the ghost overlay keeps readable labels: it scrolls inside its own box */
 #timeline { max-width: 100%; overflow-x: auto; }
-#timeline .ghost { min-width: 560px; }
+#timeline .ghost { min-width: 720px; }
 @media (max-width: 767px) {
   .alert summary { flex-wrap: wrap; padding: var(--space-3) 0; row-gap: var(--space-2); }
   .alert .alert-text { flex-basis: 100%; order: 2; }
   .alert .more { margin-left: auto; }
   .stack-sm td.num { text-align: left; }
 }
-/* chips that scroll fade at the edge so the row reads as scrollable */
-.ask-suggestions { -webkit-mask-image: linear-gradient(to right, black 88%, transparent); mask-image: linear-gradient(to right, black 88%, transparent); padding-right: var(--space-6); }
 /* the mode badge carries a sentence: let it wrap on a phone */
 .badge.mode { white-space: normal; padding: 2px 8px; line-height: 1.35; }
+
+/* scrollers keep room for the 2px focus ring + 2px offset */
+.topnav { padding: 4px; margin: -4px -4px -4px auto; }
+/* example chips wrap where there is room; on a phone they scroll in their own row */
+.ask-suggestions { flex-wrap: wrap; padding: 4px; margin: var(--space-2) -4px 0; overflow-x: visible; }
+@container (max-width: 399px) {
+  .ask-suggestions { flex-wrap: nowrap; overflow-x: auto; }
+}
+.ask-suggestions button[aria-disabled="true"], .ask-bar button[aria-disabled="true"] { opacity: 0.5; cursor: progress; }
+.ask-region:focus { outline: none; }
+.ask-region:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--radius-card); }
+.ask-count:empty { display: none; }

@@ -84,3 +84,14 @@ export function emptyItem(text) {
   li.textContent = text;
   return li;
 }
+
+/**
+ * Rebuilds a polled list or table without dropping keyboard focus: the
+ * control that had focus is found again by its data-key after the rebuild.
+ */
+export function keepFocus(container, rebuild) {
+  const active = document.activeElement;
+  const key = active && container.contains(active) ? active.dataset?.key : undefined;
+  rebuild();
+  if (key) container.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+}

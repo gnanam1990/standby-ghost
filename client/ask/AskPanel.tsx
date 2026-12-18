@@ -118,6 +118,7 @@ export function AskPanel({ takeId, token }: { takeId: string; token: string | nu
   const [lastGood, setLastGood] = useState<AnswerState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const answerRegion = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -159,6 +160,7 @@ export function AskPanel({ takeId, token }: { takeId: string; token: string | nu
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (streaming) return;
     void ask(question);
   }
 
@@ -197,27 +199,28 @@ export function AskPanel({ takeId, token }: { takeId: string; token: string | nu
         <input
           id="ask-question"
           type="text"
+          aria-describedby="ask-count"
           maxLength={MAX_QUESTION}
           placeholder="Which cue went wrong? What couldn't you observe?"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
-        <button className="primary" type="submit" disabled={!question.trim() || streaming}>
+        {/* aria-disabled keeps focus on the button while an answer streams */}
+        <button className="primary" type="submit" disabled={!question.trim()} aria-disabled={streaming}>
           Ask
         </button>
       </form>
-      {count >= COUNT_FROM && (
-        <p className="ask-count" aria-live="polite">
-          {count} / {MAX_QUESTION} characters
-        </p>
-      )}
+      <p className="ask-count" id="ask-count">
+        {count >= COUNT_FROM ? `${count} / ${MAX_QUESTION} characters` : ''}
+      </p>
       <div className="ask-suggestions" role="group" aria-label="Example questions">
         {ASK_SUGGESTIONS.map((s) => (
           <button
             key={s}
             type="button"
-            disabled={streaming}
+            aria-disabled={streaming}
             onClick={() => {
+              if (streaming) return;
               setQuestion(s);
               void ask(s);
             }}
@@ -237,12 +240,20 @@ export function AskPanel({ takeId, token }: { takeId: string; token: string | nu
             not answered
           </span>
           <p>{error}</p>
-          <button type="button" onClick={() => current && void ask(current.asked)}>
+          <button
+            type="button"
+            onClick={() => {
+              if (!current) return;
+              // the alert (and this button) goes away: land focus on the answer region
+              answerRegion.current?.focus();
+              void ask(current.asked);
+            }}
+          >
             Retry
           </button>
         </div>
       )}
-      <div aria-live="polite" aria-busy={streaming}>
+      <div aria-live="polite" aria-busy={streaming} tabIndex={-1} ref={answerRegion} className="ask-region">
         {current && !error && (
           <AnswerView answer={current} streaming={streaming} onAction={onAction} testIds />
         )}

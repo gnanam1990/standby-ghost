@@ -1,5 +1,5 @@
 import { api } from '/api.js';
-import { cell, chip, emptyItem, laneTag, rowItem, takeChip } from '/cue.js';
+import { cell, chip, emptyItem, keepFocus, laneTag, rowItem, takeChip } from '/cue.js';
 
 const $ = (id) => document.getElementById(id);
 const roomId = new URLSearchParams(location.search).get('room');
@@ -77,6 +77,10 @@ function renderRoster(roster) {
 
 function renderTakes(takes) {
   const list = $('take-list');
+  keepFocus(list, () => buildTakes(list, takes));
+}
+
+function buildTakes(list, takes) {
   list.replaceChildren();
   for (const t of takes) {
     localStorage.setItem(`sg-take-room:${t.id}`, roomId);
@@ -92,6 +96,8 @@ function renderTakes(takes) {
     const review = document.createElement('a');
     review.href = `/review.html?take=${encodeURIComponent(t.id)}`;
     review.textContent = 'Review replay';
+    open.dataset.key = `open:${t.id}`;
+    review.dataset.key = `review:${t.id}`;
     list.append(rowItem({
       lead: [takeChip(t.status)],
       title: `Take ${t.id.slice(-6)}`,

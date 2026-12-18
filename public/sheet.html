@@ -45,7 +45,7 @@
 </main>
 <script type="module">
 import { api } from '/api.js';
-import { cell, laneTag, marginCell } from '/cue.js';
+import { cell, chip, laneTag, marginCell } from '/cue.js';
 document.getElementById('print-btn').addEventListener('click', () => window.print());
 const q = new URLSearchParams(location.search);
 const rev = q.get('rev');
@@ -71,7 +71,8 @@ if (!ok) {
   r.callingOrder.forEach((id, i) => {
     const c = byId.get(id);
     const tr = document.createElement('tr');
-    if (ch.changed.includes(id) || ch.added.includes(id)) tr.className = 'is-changed';
+    const changed = ch.changed.includes(id) || ch.added.includes(id);
+    if (changed) tr.className = 'is-changed';
     tr.append(
       marginCell(i + 1),
       cell(c.id, 'Cue', 'cue-id'),
@@ -80,6 +81,7 @@ if (!ok) {
       cell(c.deps.join(', ') || '—', 'After'),
       cell(c.label, 'Label'),
     );
+    if (changed) tr.lastChild.append(' ', chip('recovered', ch.added.includes(id) ? 'added' : 'changed'));
     tbody.append(tr);
   });
 }

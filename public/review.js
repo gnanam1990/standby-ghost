@@ -183,9 +183,14 @@ function renderTimeline(replay) {
     title.textContent = `${cueId} recorded at seq ${o.seq}${isDiv ? ' — first divergence' : ''}`;
     c.append(title);
     svg.append(c);
-    label(x(idx), yAct + 26, `${cueId} · seq ${o.seq}`, 'middle', 'lbl cue');
+    // the last slot anchors right so its label stays inside the drawing
+    label(x(idx), yAct + 26, `${cueId} · seq ${o.seq}`, idx === n - 1 && n > 1 ? 'end' : 'middle', 'lbl cue');
   }
   $('timeline').replaceChildren(svg);
+  $('timeline').setAttribute('aria-label',
+    `Ghost overlay: ${n} cues planned, ${obsByCue.size} recorded` +
+    (div ? `, first divergence ${div.cueId} at seq ${div.seq}` : ', no divergence') +
+    '. The table below holds the same information.');
 }
 
 function renderTable(replay) {
@@ -380,7 +385,12 @@ async function roomProduction() {
 
 $('rev-create').addEventListener('click', async () => {
   const csv = $('rev-csv').value;
-  if (!csv.trim()) return;
+  if (!csv.trim()) {
+    $('rev-status').textContent = 'Paste or load the corrected CSV first.';
+    $('rev-status').className = 'status-line error';
+    $('rev-csv').focus();
+    return;
+  }
   const note = $('rev-note').value.trim();
   if (!note) {
     $('rev-status').textContent = 'Record the approval note — the exported sheet must match it.';
