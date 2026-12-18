@@ -3,55 +3,83 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Desk — Standby Ghost</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header>
-  <h1>Standby Ghost — <span id="desk-role">desk</span></h1>
-  <p id="desk-sub"></p>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-light" aria-hidden="true"></span><span class="brand-name">Standby Ghost</span><span class="brand-tag">Prompt book</span></a>
+    <nav class="topnav" aria-label="Pages"><a href="/">Productions</a><span aria-current="page">Desk</span></nav>
+  </div>
 </header>
-<main>
-  <section aria-labelledby="ack-h">
-    <h2 id="ack-h">Standby acknowledgment</h2>
-    <p id="conn" class="muted small">offline</p>
-    <p id="standby-line">No standby in your lane.</p>
-    <button id="ack-btn" class="primary ack-big" disabled>Acknowledge standby</button>
-    <p class="status-line" id="ack-status" role="status" aria-live="polite"></p>
-  </section>
-
-  <section aria-labelledby="report-h">
-    <h2 id="report-h">Report rehearsal action</h2>
-    <p class="muted small">Testimony of what actually fired on your desk — independent of caller GO.</p>
-    <label for="report-cue">Cue (your lane)</label>
-    <select id="report-cue"></select>
-    <label for="report-obs">Observation</label>
-    <select id="report-obs">
-      <option value="fired">fired</option>
-      <option value="fired_early">fired early</option>
-      <option value="fired_late">fired late</option>
-      <option value="failed">failed to fire</option>
-    </select>
-    <label for="report-reason">Reason / note</label>
-    <input id="report-reason" type="text" maxlength="200">
-    <div class="row" style="margin-top:.5rem">
-      <button id="report-btn">Report action</button>
+<main class="page">
+  <section class="hero" aria-labelledby="ack-h">
+    <div class="hero-split">
+      <div class="hero-copy">
+        <div class="hero-row">
+          <p class="overline"><span id="desk-role">desk</span></p>
+          <p id="conn" class="conn">offline</p>
+        </div>
+        <h1 class="hero-title" id="ack-h">Standby acknowledgment</h1>
+        <div class="hero-row">
+          <span class="cue-chip" data-cue="wait" id="standby-chip">clear</span>
+          <p class="hero-sub" id="standby-line">No standby in your lane.</p>
+        </div>
+        <p class="hero-meta" id="desk-sub"></p>
+      </div>
+      <div class="hero-copy hero-action">
+        <button id="ack-btn" class="primary ack-big" disabled>Acknowledge standby</button>
+        <p class="status-line" id="ack-status" role="status" aria-live="polite"></p>
+      </div>
     </div>
-    <p class="status-line" id="report-status" role="status" aria-live="polite"></p>
   </section>
 
-  <section aria-labelledby="outbox-h">
-    <h2 id="outbox-h">Outbox</h2>
-    <ul class="plain" id="outbox-list"></ul>
-  </section>
+  <div class="layout side-first">
+    <aside class="col-side stack" aria-label="Report and outbox">
+      <section aria-labelledby="report-h">
+        <h2 id="report-h">Report rehearsal action</h2>
+        <p class="section-note">Testimony of what actually fired on your desk — independent of caller GO.</p>
+        <div class="form-grid">
+          <label for="report-cue">Cue (your lane)
+            <select id="report-cue"></select>
+          </label>
+          <label for="report-obs">Observation
+            <select id="report-obs">
+              <option value="fired">fired</option>
+              <option value="fired_early">fired early</option>
+              <option value="fired_late">fired late</option>
+              <option value="failed">failed to fire</option>
+            </select>
+          </label>
+          <label for="report-reason">Reason / note
+            <input id="report-reason" type="text" maxlength="200">
+          </label>
+          <button id="report-btn">Report action</button>
+        </div>
+        <p class="status-line" id="report-status" role="status" aria-live="polite"></p>
+      </section>
 
-  <section aria-labelledby="log-h">
-    <h2 id="log-h">Event log</h2>
-    <table id="event-table">
-      <thead><tr><th>Seq</th><th>Epoch</th><th>Actor</th><th>Kind</th><th>Cue</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </section>
+      <section aria-labelledby="outbox-h">
+        <h2 id="outbox-h">Outbox</h2>
+        <ul class="plain rows" id="outbox-list"></ul>
+      </section>
+    </aside>
+
+    <section class="col-main" aria-labelledby="log-h">
+      <h2 id="log-h">Event log</h2>
+      <div class="table-scroll">
+        <table id="event-table" class="sheet stack-sm">
+          <caption class="sr-only">Every recorded event in this take, numbered by sequence</caption>
+          <thead><tr><th class="cue-no" scope="col">Seq</th><th scope="col" class="num">Epoch</th><th scope="col">Actor</th><th scope="col">Kind</th><th scope="col">Cue</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 </main>
 <script type="module" src="/desk.js"></script>
 </body>

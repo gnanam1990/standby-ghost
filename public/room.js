@@ -1,4 +1,5 @@
 import { api } from '/api.js';
+import { cell, chip, emptyItem, keepFocus, laneTag, rowItem, takeChip } from '/cue.js';
 
 const $ = (id) => document.getElementById(id);
 const roomId = new URLSearchParams(location.search).get('room');
@@ -40,11 +41,12 @@ function renderRoster(roster) {
   tbody.replaceChildren();
   for (const m of roster.members) {
     const tr = document.createElement('tr');
-    for (const v of [m.name, m.role, m.generation, m.status]) {
-      const td = document.createElement('td');
-      td.textContent = String(v);
-      tr.append(td);
-    }
+    tr.append(
+      cell(m.name),
+      cell(laneTag(m.role)),
+      cell(m.generation, '', 'num'),
+      cell(chip(m.status === 'active' ? 'go' : 'unknown', m.status)),
+    );
     const act = document.createElement('td');
     act.className = 'owner-only';
     act.hidden = !ownerToken;
@@ -64,24 +66,24 @@ function renderRoster(roster) {
   const list = $('invite-list');
   list.replaceChildren();
   for (const inv of roster.openInvitations) {
-    const li = document.createElement('li');
-    li.textContent = `${inv.role} for ${inv.name ?? 'anyone'} · expires ${inv.expiresAt}`;
-    list.append(li);
+    list.append(rowItem({
+      lead: [laneTag(inv.role)],
+      title: `for ${inv.name ?? 'anyone'}`,
+      meta: `expires ${inv.expiresAt}`,
+    }));
   }
-  if (!roster.openInvitations.length) {
-    const li = document.createElement('li');
-    li.textContent = 'None.';
-    list.append(li);
-  }
+  if (!roster.openInvitations.length) list.append(emptyItem('None.'));
 }
 
 function renderTakes(takes) {
   const list = $('take-list');
+  keepFocus(list, () => buildTakes(list, takes));
+}
+
+function buildTakes(list, takes) {
   list.replaceChildren();
   for (const t of takes) {
-    const li = document.createElement('li');
     localStorage.setItem(`sg-take-room:${t.id}`, roomId);
-    li.textContent = `Take ${t.id.slice(-6)} · ${t.status} · epoch ${t.epoch} · seq ${t.nextSeq - 1} `;
     const role = JSON.parse(localStorage.getItem(`sg-member:${roomId}`) ?? 'null')?.role;
     const open = document.createElement('a');
     if (role === 'caller') {
@@ -94,14 +96,16 @@ function renderTakes(takes) {
     const review = document.createElement('a');
     review.href = `/review.html?take=${encodeURIComponent(t.id)}`;
     review.textContent = 'Review replay';
-    li.append(open, ' ', review);
-    list.append(li);
+    open.dataset.key = `open:${t.id}`;
+    review.dataset.key = `review:${t.id}`;
+    list.append(rowItem({
+      lead: [takeChip(t.status)],
+      title: `Take ${t.id.slice(-6)}`,
+      meta: `epoch ${t.epoch} · seq ${t.nextSeq - 1}`,
+      actions: [open, review],
+    }));
   }
-  if (!takes.length) {
-    const li = document.createElement('li');
-    li.textContent = 'No takes yet.';
-    list.append(li);
-  }
+  if (!takes.length) list.append(emptyItem('No takes yet.'));
 }
 
 $('inv-create').addEventListener('click', async () => {

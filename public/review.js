@@ -1,4 +1,5 @@
 import { api, sessionForTake } from '/api.js';
+import { cell, chip, laneTag, marginCell } from '/cue.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -37,11 +38,13 @@ async function init() {
   }
   if (!session && !publicRead) {
     $('review-sub').textContent = 'Take unavailable — owner or room role required.';
+    showUnavailable('Join the room from an invitation, or open the owner link, to read this take.');
     return;
   }
   const res = await api('GET', `/api/takes/${takeId}/replay`, null, session);
   if (!res.ok) {
     $('review-sub').textContent = `Replay unavailable: ${res.data?.message ?? 'error'}`;
+    showUnavailable('The replay could not be read. Reload the page to try again.');
     return;
   }
   render(res.data.replay);
@@ -55,52 +58,110 @@ async function init() {
   }
 }
 
+function setChip(id, tone, word) {
+  $(id).replaceWith(Object.assign(chip(tone, word), { id }));
+}
+
+function showUnavailable(hint) {
+  $('verdict-h').textContent = 'This take is not open to you.';
+  $('divergence-text').textContent = hint;
+  setChip('verdict-chip', 'unknown', 'no access');
+}
+
 function render(replay) {
   $('review-sub').textContent =
     `Take ${replay.takeId.slice(-6)} · ${replay.status} · epoch ${replay.epoch}`;
   renderTimeline(replay);
   renderTable(replay);
   renderDivergence(replay);
+  renderRecovery(replay);
   renderUnresolved(replay);
+  renderFigures(replay);
 }
 
-const W = 720, ROW = 56, PAD = 30;
+/** KPI strip: three counts straight from the replay. */
+function renderFigures(replay) {
+  $('kpi-planned').textContent = String(replay.expectedOrder.length);
+  $('kpi-recorded').textContent = String(new Set(replay.observed.map((o) => o.cueId)).size);
+  $('kpi-unresolved').textContent = String(replay.unresolved.length);  // called or on standby, no outcome
+  $('kpis').hidden = false;
+}
+
+/**
+ * The way back on book. A recorded RESUME is the recovered cue; without one
+ * the hero only restates the planned order the divergence broke.
+ */
+function renderRecovery(replay) {
+  const div = replay.firstDivergence;
+  const resume = [...replay.events].reverse().find((e) => e.kind === 'RESUME');
+  const hold = [...replay.events].reverse().find((e) => e.kind === 'HOLD');
+  if (div) {
+    $('verdict-figure').textContent = `seq ${div.seq}`;
+    $('verdict-figure-label').textContent = `first wrong cue: ${div.cueId}`;
+  } else {
+    $('verdict-figure').textContent = String(replay.observed.length);
+    $('verdict-figure-label').textContent = 'recorded steps, all in order';
+  }
+  if (resume) {
+    const dest = resume.payload?.destination;
+    setChip('recovery-chip', 'recovered', 'recovered');
+    $('recovery-text').textContent =
+      `The caller resumed${dest ? ` at ${dest}` : ''} at seq ${resume.seq} after a hold.`;
+  } else if (hold) {
+    setChip('recovery-chip', 'standby', 'held');
+    $('recovery-text').textContent =
+      `The caller held at seq ${hold.seq}; no resume was recorded.` +
+      (div ? ` The calling order puts ${div.violatedEdge.from} before ${div.violatedEdge.to}.` : '');
+  } else if (div) {
+    setChip('recovery-chip', 'standby', 'standby');
+    $('recovery-text').textContent =
+      `The calling order puts ${div.violatedEdge.from} before ${div.violatedEdge.to}. No hold or resume was recorded in this take.`;
+  } else {
+    setChip('recovery-chip', 'go', 'on book');
+    $('recovery-text').textContent = 'No recovery was needed: no hold, no divergence.';
+  }
+  $('recovery').hidden = false;
+}
+
+const W = 720, ROW = 56, PAD = 30, LEFT = 92;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgEl(name, attrs, cls) {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  if (cls) el.setAttribute('class', cls);
+  return el;
+}
 
 function renderTimeline(replay) {
   const n = replay.expectedOrder.length;
   const h = ROW * 2 + PAD * 2;
-  const x = (i) => PAD + (n <= 1 ? 0 : (i * (W - 2 * PAD)) / Math.max(1, n - 1));
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', `0 0 ${W} ${h}`);
-  svg.setAttribute('width', '100%');
+  const x = (i) => LEFT + (n <= 1 ? 0 : (i * (W - LEFT - PAD)) / Math.max(1, n - 1));
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${h}`, width: '100%' }, 'ghost');
 
-  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-  defs.innerHTML = `<pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
-      <rect width="6" height="6" fill="#e06c5c"/><line x1="0" y1="0" x2="0" y2="6" stroke="#14161a" stroke-width="2"/></pattern>`;
+  // hatch for the divergence marker; colours come from tokens via classes
+  const defs = svgEl('defs', {});
+  const pattern = svgEl('pattern', {
+    id: 'hatch', width: 6, height: 6, patternTransform: 'rotate(45)', patternUnits: 'userSpaceOnUse',
+  });
+  pattern.append(svgEl('rect', { width: 6, height: 6 }, 'hatch-bg'), svgEl('line', { x1: 0, y1: 0, x2: 0, y2: 6 }, 'hatch-line'));
+  defs.append(pattern);
   svg.append(defs);
 
-  const mkLine = (y, dash) => {
-    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    l.setAttribute('x1', PAD); l.setAttribute('x2', W - PAD);
-    l.setAttribute('y1', y); l.setAttribute('y2', y);
-    l.setAttribute('stroke', '#9aa0a8');
-    if (dash) l.setAttribute('stroke-dasharray', '6 5');
-    l.setAttribute('stroke-width', '2');
-    svg.append(l);
-  };
-  mkLine(PAD + 20, true);          // planned (dashed)
-  mkLine(PAD + ROW + 20, false);   // actual (solid)
+  const yPlan = PAD + 20;
+  const yAct = PAD + ROW + 20;
+  svg.append(
+    svgEl('line', { x1: LEFT, x2: W - PAD, y1: yPlan, y2: yPlan }, 'track planned'),
+    svgEl('line', { x1: LEFT, x2: W - PAD, y1: yAct, y2: yAct }, 'track'),
+  );
 
-  const label = (xPos, y, text, anchor = 'middle') => {
-    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    t.setAttribute('x', xPos); t.setAttribute('y', y);
-    t.setAttribute('text-anchor', anchor);
-    t.setAttribute('fill', '#9aa0a8'); t.setAttribute('font-size', '11');
+  const label = (xPos, y, text, anchor = 'middle', cls = 'lbl') => {
+    const t = svgEl('text', { x: xPos, y, 'text-anchor': anchor }, cls);
     t.textContent = text;
     svg.append(t);
   };
-  label(PAD, PAD + 14, 'planned', 'start');
-  label(PAD, PAD + ROW + 14, 'actual', 'start');
+  label(8, yPlan + 4, 'PLANNED', 'start');
+  label(8, yAct + 4, 'RECORDED', 'start');
 
   const obsByCue = new Map();
   for (const o of replay.observed) {
@@ -109,15 +170,12 @@ function renderTimeline(replay) {
   const div = replay.firstDivergence;
 
   replay.expectedOrder.forEach((cueId, i) => {
-    // planned node (hollow)
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('cx', x(i)); c.setAttribute('cy', PAD + 20); c.setAttribute('r', 7);
-    c.setAttribute('fill', '#1d2127'); c.setAttribute('stroke', '#9aa0a8');
-    const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    const c = svgEl('circle', { cx: x(i), cy: yPlan, r: 7 }, 'node-planned');
+    const title = svgEl('title', {});
     title.textContent = `planned ${cueId}`;
     c.append(title);
     svg.append(c);
-    label(x(i), PAD + 44, cueId);
+    label(x(i), yPlan + 26, cueId, 'middle', 'lbl cue');
   });
 
   // actual nodes ordered by observed seq position on their cue's x slot
@@ -125,17 +183,20 @@ function renderTimeline(replay) {
     const idx = replay.expectedOrder.indexOf(cueId);
     if (idx < 0) continue;
     const isDiv = div && div.cueId === cueId;
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('cx', x(idx)); c.setAttribute('cy', PAD + ROW + 20); c.setAttribute('r', 7);
-    c.setAttribute('fill', isDiv ? 'url(#hatch)' : '#6fbf73');
-    c.setAttribute('stroke', isDiv ? '#e06c5c' : '#6fbf73');
-    const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    const c = svgEl('circle', { cx: x(idx), cy: yAct, r: 8 }, isDiv ? 'node-missed' : 'node-actual');
+    if (isDiv) c.setAttribute('fill', 'url(#hatch)');
+    const title = svgEl('title', {});
     title.textContent = `${cueId} recorded at seq ${o.seq}${isDiv ? ' — first divergence' : ''}`;
     c.append(title);
     svg.append(c);
-    label(x(idx), PAD + ROW + 44, `${cueId}·${o.seq}`);
+    // the last slot anchors right so its label stays inside the drawing
+    label(x(idx), yAct + 26, `${cueId} · seq ${o.seq}`, idx === n - 1 && n > 1 ? 'end' : 'middle', 'lbl cue');
   }
   $('timeline').replaceChildren(svg);
+  $('timeline').setAttribute('aria-label',
+    `Ghost overlay: ${n} cues planned, ${obsByCue.size} recorded` +
+    (div ? `, first divergence ${div.cueId} at seq ${div.seq}` : ', no divergence') +
+    '. The table below holds the same information.');
 }
 
 function renderTable(replay) {
@@ -152,17 +213,27 @@ function renderTable(replay) {
     const lane = replay.lanes[cueId] ?? '';
     const tr = document.createElement('tr');
     const isDiv = div && div.cueId === cueId;
-    if (isDiv) tr.style.outline = '2px solid var(--bad)';
+    if (isDiv) tr.className = 'is-missed';
     const note = isDiv
       ? `FIRST DIVERGENCE — ${div.explanation}`
       : obs.length
         ? `${obs.length} recorded observation(s)`
         : 'not observed';
-    for (const v of [cueId, lane, i + 1, obs.map((o) => o.seq).join(', ') || '—', note]) {
-      const td = document.createElement('td');
-      td.textContent = String(v);
-      tr.append(td);
-    }
+    const noteCell = cell(
+      isDiv ? chip('missed', 'missed') : obs.length ? chip('go', 'recorded') : chip('unknown', 'no record'),
+      'Note',
+    );
+    const text = document.createElement('span');
+    text.className = 'note-text';
+    text.textContent = note;
+    noteCell.append(text);
+    tr.append(
+      marginCell(i + 1),
+      cell(cueId, 'Cue', 'cue-id'),
+      cell(lane ? laneTag(lane) : '—', 'Lane'),
+      cell(obs.map((o) => o.seq).join(', ') || '—', 'Observed'),
+      noteCell,
+    );
     if (isDiv) {
       tr.tabIndex = 0;
       tr.setAttribute('aria-label', `first divergence: ${div.explanation}`);
@@ -174,12 +245,19 @@ function renderTable(replay) {
 function renderDivergence(replay) {
   const div = replay.firstDivergence;
   if (!div) {
+    $('verdict-h').textContent = 'Every recorded cue followed the calling order.';
+    setChip('verdict-chip', 'go', 'clean take');
     $('divergence-text').textContent =
       'No divergence: every recorded execution respected the planned dependency order.';
     $('divergence-gaps').replaceChildren();
     $('table-divergence').textContent = 'No divergence recorded.';
     return;
   }
+  // the replay proves L1 fired without its predecessor, not that both fired in that order
+  $('verdict-h').textContent = div.reason === 'skipped_predecessor'
+    ? `${div.cueId} fired after ${div.violatedEdge.from} was skipped.`
+    : `${div.cueId} fired before any recorded ${div.violatedEdge.from}.`;
+  setChip('verdict-chip', 'missed', 'missed cue order');
   $('divergence-text').textContent = div.explanation;
   $('divergence-gaps').replaceChildren();
   for (const g of div.observationGaps) {
@@ -194,12 +272,20 @@ function renderDivergence(replay) {
 function renderUnresolved(replay) {
   const list = $('unresolved-list');
   list.replaceChildren();
-  if (!replay.unresolved.length) {
+  const n = replay.unresolved.length;
+  $('gap-alert').hidden = false;
+  if (!n) {
+    $('gap-alert').classList.add('ok');
+    $('gap-alert').querySelector('summary .cue-chip').replaceWith(chip('go', 'all recorded'));
+    $('gap-summary').textContent = 'Every intent in this take has a recorded outcome.';
     const li = document.createElement('li');
     li.textContent = 'None — every intent has a recorded outcome.';
     list.append(li);
     return;
   }
+  const ids = [...new Set(replay.unresolved.map((u) => u.cueId))].join(', ');
+  $('gap-summary').textContent =
+    `${n} ${n === 1 ? 'cue has' : 'cues have'} no recorded outcome (${ids}). What happened there is unknown, not failed.`;
   for (const u of replay.unresolved) {
     const li = document.createElement('li');
     li.textContent = `${u.cueId} (${u.lane}): ${u.detail}`;
@@ -265,11 +351,14 @@ $('compare-btn').addEventListener('click', async () => {
     const divText = s.firstDivergence
       ? `${s.firstDivergence.cueId} at seq ${s.firstDivergence.seq}`
       : 'none';
-    for (const v of [label, s.takeId.slice(-6), s.scriptRevisionId.slice(-6), s.status, s.eventCount, divText]) {
-      const td = document.createElement('td');
-      td.textContent = String(v);
-      tr.append(td);
-    }
+    tr.append(
+      cell(label),
+      cell(s.takeId.slice(-6), '', 'mono'),
+      cell(s.scriptRevisionId.slice(-6), '', 'mono'),
+      cell(s.status),
+      cell(s.eventCount, '', 'num'),
+      cell(s.firstDivergence ? chip('missed', divText) : chip('go', divText)),
+    );
     tbody.append(tr);
   }
   $('compare-result').hidden = false;
@@ -305,7 +394,12 @@ async function roomProduction() {
 
 $('rev-create').addEventListener('click', async () => {
   const csv = $('rev-csv').value;
-  if (!csv.trim()) return;
+  if (!csv.trim()) {
+    $('rev-status').textContent = 'Paste or load the corrected CSV first.';
+    $('rev-status').className = 'status-line error';
+    $('rev-csv').focus();
+    return;
+  }
   const note = $('rev-note').value.trim();
   if (!note) {
     $('rev-status').textContent = 'Record the approval note — the exported sheet must match it.';

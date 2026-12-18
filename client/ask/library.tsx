@@ -21,6 +21,11 @@ import type { AskFacts } from '../../src/ask/types';
  * only; every component looks its values up in AskFactsContext, which the
  * server computed with the existing replay code. A component whose id is not
  * in the facts renders nothing.
+ *
+ * Layout follows the house order for an answer: hero (verdict, cue light,
+ * subject, one key figure), notices, a KPI strip, then the blocks in the
+ * program's order, with the one action at the end of its block. Every
+ * status is a cue-light chip: an icon and a word, never colour alone.
  */
 
 export const AskFactsContext = createContext<AskFacts | null>(null);
@@ -28,34 +33,122 @@ const useFacts = () => useContext(AskFactsContext);
 
 const short = (id: string) => id.slice(-6);
 
+type Tone = 'standby' | 'go' | 'missed' | 'recovered' | 'unknown' | 'wait';
+
+function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <span className="cue-chip" data-cue={tone}>
+      {children}
+    </span>
+  );
+}
+
 function Lane({ lane }: { lane: string }) {
   return <span className={`badge ${lane}`}>{lane}</span>;
 }
 
 function Card({ label, title, children }: { label: string; title: string; children: ReactNode }) {
   return (
-    <div className="panel ask-card" role="group" aria-label={label}>
-      <h4 className="ask-card-title">{title}</h4>
+    <div className="ask-block" role="group" aria-label={label}>
+      <h4 className="ask-block-title">{title}</h4>
       {children}
     </div>
   );
 }
 
-const TONE_MARK: Record<NoteTone, string> = { info: 'i', warn: '!', ok: '✓' };
+/** A labelled cell, so the sheet can stack into rows in a narrow column. */
+function Td({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <td data-label={label} className={className}>
+      {children}
+    </td>
+  );
+}
+
+const isNote = (node: unknown) => (node as { typeName?: unknown } | null)?.typeName === 'Note';
+
+/** Hero: the verdict sentence, its cue light, the subject and one key figure. */
+function AnswerHero({ title }: { title: string }) {
+  const f = useFacts();
+  const d = f?.divergence;
+  return (
+    <header className="ask-hero">
+      <div className="hero-row">
+        {d ? <Chip tone="missed">missed cue order</Chip> : <Chip tone="go">clean take</Chip>}
+        {f && (
+          <span className="hero-meta">
+            Take {short(f.takeId)} · {f.status} · epoch {f.epoch}
+          </span>
+        )}
+      </div>
+      <h3>{title}</h3>
+      {f && (
+        <div className="hero-figure">
+          {d ? (
+            <>
+              <b>seq {d.seq}</b>
+              <span>
+                first wrong cue: {d.cueId} (needs {d.violatedEdge.from} first)
+              </span>
+            </>
+          ) : (
+            <>
+              <b>{f.observed.length}</b>
+              <span>recorded steps, all in calling order</span>
+            </>
+          )}
+        </div>
+      )}
+    </header>
+  );
+}
+
+/** KPI strip: three counts from the facts, equal width and height. */
+function AnswerFigures() {
+  const f = useFacts();
+  if (!f) return null;
+  const recorded = new Set(f.observed.map((o) => o.cueId)).size;
+  const items: [string, number][] = [
+    ['Planned', f.expectedOrder.length],
+    ['Recorded', recorded],
+    ['Unresolved', f.unresolved.length],
+  ];
+  return (
+    <div className="ask-kpis" role="group" aria-label="Take in figures">
+      {items.map(([label, value]) => (
+        <div className="kpi" key={label}>
+          <span className="overline">{label}</span>
+          <span className="kpi-value">{value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const Answer = defineComponent({
   name: 'Answer',
   description: DESCRIPTIONS.Answer,
   props: answerProps,
   component: function AnswerView({ props, renderNode }) {
+    const blocks = Array.isArray(props.blocks) ? props.blocks : [];
+    const notes = blocks.filter(isNote);
+    const rest = blocks.filter((b) => !isNote(b));
     return (
-      <div className="ask-answer" aria-label={props.title}>
-        <h3>{props.title}</h3>
-        {renderNode(props.blocks)}
-      </div>
+      <article className="ask-answer" aria-label={props.title}>
+        <AnswerHero title={props.title} />
+        {notes.length > 0 && renderNode(notes)}
+        <AnswerFigures />
+        {renderNode(rest)}
+      </article>
     );
   },
 });
+
+const NOTE_CHIP: Record<NoteTone, [Tone, string]> = {
+  info: ['unknown', 'note'],
+  warn: ['standby', 'check'],
+  ok: ['go', 'clear'],
+};
 
 const Note = defineComponent({
   name: 'Note',
@@ -63,11 +156,10 @@ const Note = defineComponent({
   props: noteProps,
   component: function NoteView({ props }) {
     const tone = props.tone ?? 'info';
+    const [chipTone, word] = NOTE_CHIP[tone];
     return (
       <p className={`ask-note ${tone}`}>
-        <span aria-hidden="true" className="ask-note-mark">
-          {TONE_MARK[tone]}
-        </span>
+        <Chip tone={chipTone}>{word}</Chip>
         <span>{props.text}</span>
       </p>
     );
@@ -84,11 +176,12 @@ const FirstWrongCue = defineComponent({
     return (
       <Card label="First wrong cue" title="First wrong cue">
         <p className="ask-big">
-          <strong>{d.cueId}</strong> <Lane lane={d.lane} />{' '}
+          <strong className="mono">{d.cueId}</strong> <Chip tone="missed">missed</Chip> <Lane lane={d.lane} />
           <span className="muted small">recorded at seq {d.seq}</span>
         </p>
         <p className="small">
-          Required predecessor: <strong>{d.violatedEdge.from}</strong> → {d.violatedEdge.to}
+          Required predecessor: <strong className="mono">{d.violatedEdge.from}</strong> →{' '}
+          <span className="mono">{d.violatedEdge.to}</span>
         </p>
         <p data-testid="ask-explanation">{d.explanation}</p>
         <p className="muted small">From the replay of the durable event log. Nothing here is a guess.</p>
@@ -107,34 +200,45 @@ const CueTimeline = defineComponent({
     const lanes = new Map(f.cues.map((c) => [c.id, c.lane]));
     return (
       <Card label="Planned versus recorded" title="Planned versus recorded">
-        <table className="ask-table">
-          <thead>
-            <tr>
-              <th>Planned</th>
-              <th>Cue</th>
-              <th>Lane</th>
-              <th>Recorded at seq</th>
-              <th>Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {f.expectedOrder.map((cueId, i) => {
-              const seqs = f.observed.filter((o) => o.cueId === cueId).map((o) => o.seq);
-              const wrong = f.divergence?.cueId === cueId;
-              return (
-                <tr key={cueId} className={wrong ? 'ask-wrong' : undefined}>
-                  <td>{i + 1}</td>
-                  <td>{cueId}</td>
-                  <td>
-                    <Lane lane={lanes.get(cueId) ?? ''} />
-                  </td>
-                  <td>{seqs.join(', ') || '—'}</td>
-                  <td>{wrong ? 'first divergence' : seqs.length ? 'recorded' : 'not observed'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="sheet stack-cq">
+            <caption className="sr-only">Planned calling order against the recorded sequence</caption>
+            <thead>
+              <tr>
+                <th className="cue-no" scope="col">#</th>
+                <th scope="col">Cue</th>
+                <th scope="col">Lane</th>
+                <th scope="col">Recorded at seq</th>
+                <th scope="col">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {f.expectedOrder.map((cueId, i) => {
+                const seqs = f.observed.filter((o) => o.cueId === cueId).map((o) => o.seq);
+                const wrong = f.divergence?.cueId === cueId;
+                return (
+                  <tr key={cueId} className={wrong ? 'is-missed' : undefined}>
+                    <td className="cue-no">{i + 1}</td>
+                    <Td label="Cue" className="cue-id">{cueId}</Td>
+                    <Td label="Lane">
+                      <Lane lane={lanes.get(cueId) ?? ''} />
+                    </Td>
+                    <Td label="Seq">{seqs.join(', ') || '—'}</Td>
+                    <Td label="Note">
+                      {wrong ? (
+                        <Chip tone="missed">first divergence</Chip>
+                      ) : seqs.length ? (
+                        <Chip tone="go">recorded</Chip>
+                      ) : (
+                        <Chip tone="unknown">not observed</Chip>
+                      )}
+                    </Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </Card>
     );
   },
@@ -155,7 +259,10 @@ const UnresolvedList = defineComponent({
         <ul className="plain">
           {rows.map((u) => (
             <li key={`${u.cueId}-${u.state}`}>
-              <strong>{u.cueId}</strong> <Lane lane={u.lane} /> {u.detail}
+              <span className="hero-row">
+                <strong className="mono">{u.cueId}</strong> <Chip tone="unknown">no record</Chip> <Lane lane={u.lane} />
+              </span>
+              <span className="note-text">{u.detail}</span>
             </li>
           ))}
         </ul>
@@ -199,56 +306,67 @@ const CorrectedSheet = defineComponent({
     const byId = new Map(f.cues.map((c) => [c.id, c]));
     return (
       <Card label="Proposed corrected calling sheet" title="Proposed corrected calling sheet">
-        <p>
-          <span className="badge ask-proposal">Proposal · not saved</span>{' '}
+        <p className="hero-row">
+          <span className="badge proposal">Proposal · not saved</span>
           <span className="muted small">based on revision {short(sheet.basedOnRevisionId)}</span>
         </p>
         <p className="small">{sheet.rule}</p>
-        <table className="ask-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Cue</th>
-              <th>Lane</th>
-              <th>After</th>
-              <th>Label</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sheet.callingOrder.map((id, i) => {
-              const cue = byId.get(id);
-              const change = changed.get(id);
-              const after = change ? change.after : (cue?.deps ?? []);
-              return (
-                <tr key={id} className={change ? 'ask-changed' : undefined}>
-                  <td>{i + 1}</td>
-                  <td>{id}</td>
-                  <td>
-                    <Lane lane={cue?.lane ?? ''} />
-                  </td>
-                  <td>
-                    {after.join(', ') || '—'}
-                    {change && <span className="muted small"> (was {change.before.join(', ') || '—'})</span>}
-                  </td>
-                  <td>{cue?.label ?? ''}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {props.onPropose && (
-          <button
-            type="button"
-            className="primary ask-propose"
-            disabled={streaming}
-            onClick={() => trigger('ProposeRevision', undefined, props.onPropose)}
-          >
-            Open in the revision form
-          </button>
-        )}
+        <div className="table-scroll">
+          <table className="sheet stack-cq">
+            <caption className="sr-only">Proposed calling order; changed cues are marked</caption>
+            <thead>
+              <tr>
+                <th className="cue-no" scope="col">#</th>
+                <th scope="col">Cue</th>
+                <th scope="col">Lane</th>
+                <th scope="col">After</th>
+                <th scope="col">Label</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sheet.callingOrder.map((id, i) => {
+                const cue = byId.get(id);
+                const change = changed.get(id);
+                const after = change ? change.after : (cue?.deps ?? []);
+                return (
+                  <tr key={id} className={change ? 'is-changed' : undefined}>
+                    <td className="cue-no">{i + 1}</td>
+                    <Td label="Cue" className="cue-id">{id}</Td>
+                    <Td label="Lane">
+                      <Lane lane={cue?.lane ?? ''} />
+                    </Td>
+                    <Td label="After">
+                      {after.join(', ') || '—'}
+                      {change && (
+                        <>
+                          {' '}
+                          <Chip tone="recovered">changed</Chip>
+                          <span className="note-text">was {change.before.join(', ') || '—'}</span>
+                        </>
+                      )}
+                    </Td>
+                    <Td label="Label">{cue?.label ?? ''}</Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
         <p className="muted small">
           Only the owner's revision form can save this, with an approval note. Ask never saves.
         </p>
+        {props.onPropose && (
+          <div className="ask-actions">
+            <button
+              type="button"
+              className="primary ask-propose"
+              disabled={streaming}
+              onClick={() => trigger('ProposeRevision', undefined, props.onPropose)}
+            >
+              Open in the revision form
+            </button>
+          </div>
+        )}
       </Card>
     );
   },
@@ -266,33 +384,27 @@ const TakeCompare = defineComponent({
     if (!f || rows.length < 2) return null;
     return (
       <Card label="Compare takes" title="Compare takes">
-        <table className="ask-table">
-          <thead>
-            <tr>
-              <th>Take</th>
-              <th>Revision</th>
-              <th>Status</th>
-              <th>Events</th>
-              <th>Unobserved</th>
-              <th>First divergence</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((t) => (
-              <tr key={t.takeId}>
-                <td>
-                  {short(t.takeId)}
-                  {t.takeId === f.takeId ? ' (this take)' : ''}
-                </td>
-                <td>{short(t.scriptRevisionId)}</td>
-                <td>{t.status}</td>
-                <td>{t.eventCount}</td>
-                <td>{t.unresolvedCount}</td>
-                <td>{t.divergence ? `${t.divergence.cueId} at seq ${t.divergence.seq}` : 'none'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="plain">
+          {rows.map((t) => (
+            <li key={t.takeId}>
+              <span className="hero-row">
+                <strong className="mono">{short(t.takeId)}</strong>
+                {t.takeId === f.takeId && <span className="muted small">(this take)</span>}
+                {t.divergence ? (
+                  <Chip tone="missed">
+                    {t.divergence.cueId} at seq {t.divergence.seq}
+                  </Chip>
+                ) : (
+                  <Chip tone="go">no divergence</Chip>
+                )}
+              </span>
+              <span className="note-text">
+                {t.status} · revision {short(t.scriptRevisionId)} · {t.eventCount} events · {t.unresolvedCount}{' '}
+                unobserved
+              </span>
+            </li>
+          ))}
+        </ul>
       </Card>
     );
   },

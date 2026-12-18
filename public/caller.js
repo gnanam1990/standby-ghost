@@ -7,6 +7,7 @@ let snapshot = null;
 let lastSeq = 0;
 
 import { sessionForTake } from '/api.js';
+import { cell, chip, cueChip, keepFocus, laneTag, marginCell } from '/cue.js';
 
 async function init() {
   const found = await sessionForTake(takeId);
@@ -59,48 +60,52 @@ async function send(kind, cueId, payload = {}) {
 
 function renderCues() {
   const tbody = document.querySelector('#cue-table tbody');
+  keepFocus(tbody, () => buildCues(tbody));
+  $('hold-btn').disabled = snapshot.take.status !== 'active';
+  $('finish-btn').disabled = snapshot.take.status === 'sealed';
+}
+
+function buildCues(tbody) {
   tbody.replaceChildren();
   const held = snapshot.take.status === 'held';
   const sealed = snapshot.take.status === 'sealed';
   const disabled = held || sealed;
-  for (const c of snapshot.cues) {
+  snapshot.cues.forEach((c, i) => {
     const tr = document.createElement('tr');
-    const cells = [
-      c.id,
-      c.lane,
-      c.trigger === 'human' ? 'human entrance' : 'caller GO',
-      c.state.state + (c.state.state === 'skipped' ? ` (${c.state.pathChoice})` : ''),
-    ];
-    for (const v of cells) {
-      const td = document.createElement('td');
-      if (v === c.lane) {
-        const b = document.createElement('span');
-        b.className = `badge ${c.lane}`;
-        b.textContent = c.lane;
-        td.append(b);
-      } else td.textContent = String(v);
-      tr.append(td);
-    }
+    const state = c.state.state;
+    if (state === 'standby' || state === 'acknowledged') tr.className = 'is-live';
+    tr.append(
+      marginCell(i + 1),
+      cell(c.id, 'Cue', 'cue-id'),
+      cell(laneTag(c.lane), 'Lane'),
+      cell(c.trigger === 'human' ? 'human entrance' : 'caller GO', 'Signal'),
+      cell(cueChip(state, state + (state === 'skipped' ? ` (${c.state.pathChoice})` : '')), 'State'),
+    );
     const act = document.createElement('td');
+    act.dataset.label = 'Actions';
+    const btns = document.createElement('div');
+    btns.className = 'cell-actions';
+    act.append(btns);
     const mkBtn = (label, kind, title) => {
       const b = document.createElement('button');
       b.textContent = label;
       b.title = title;
+      // one action per row, so focus follows the row from Standby to GO
+      b.dataset.key = c.id;
+      b.setAttribute('aria-label', `${label} ${c.id}`);
       b.disabled = disabled;
       b.addEventListener('click', () => send(kind, c.id));
       return b;
     };
-    if (c.state.state === 'waiting') act.append(mkBtn('Standby', 'STANDBY', 'Announce standby for this cue'));
-    if (c.state.state === 'standby') {
-      if (c.trigger === 'human') act.append(mkBtn('Entrance', 'ENTRANCE', 'Record the human entrance'));
-      else act.append(mkBtn('GO', 'GO', 'Call GO for this cue'));
+    if (state === 'waiting') btns.append(mkBtn('Standby', 'STANDBY', 'Announce standby for this cue'));
+    if (state === 'standby') {
+      if (c.trigger === 'human') btns.append(mkBtn('Entrance', 'ENTRANCE', 'Record the human entrance'));
+      else btns.append(mkBtn('GO', 'GO', 'Call GO for this cue'));
     }
-    if (c.state.state === 'acknowledged') act.append(mkBtn('GO', 'GO', 'Call GO for this cue'));
+    if (state === 'acknowledged') btns.append(mkBtn('GO', 'GO', 'Call GO for this cue'));
     tr.append(act);
     tbody.append(tr);
-  }
-  $('hold-btn').disabled = snapshot.take.status !== 'active';
-  $('finish-btn').disabled = sealed;
+  });
 }
 
 function renderHeld() {
@@ -121,18 +126,34 @@ async function renderLog() {
   const { data } = await api('GET', `/api/takes/${takeId}/events?after=0`, null, session);
   const tbody = document.querySelector('#event-table tbody');
   tbody.replaceChildren();
-  for (const e of data?.events ?? []) {
+  const events = data?.events ?? [];
+  for (const e of events) {
     const tr = document.createElement('tr');
     const detail = Object.entries(e.payload ?? {})
       .map(([k, v]) => `${k}=${v}`)
       .join(' ');
-    for (const v of [e.seq, e.epoch, `${e.actorName} (${e.actorRole})`, e.kind, e.cueId ?? '—', detail]) {
-      const td = document.createElement('td');
-      td.textContent = String(v);
-      tr.append(td);
-    }
+    tr.append(
+      marginCell(e.seq),
+      cell(e.epoch, 'Epoch', 'num'),
+      cell(`${e.actorName} (${e.actorRole})`, 'Actor'),
+      cell(e.kind, 'Kind'),
+      cell(e.cueId ?? '—', 'Cue', 'cue-id'),
+      cell(detail || '—', 'Detail'),
+    );
     tbody.append(tr);
   }
+  renderTakeChip(events.some((e) => e.kind === 'RESUME'));
+}
+
+/** The take's cue light: held is a standby, a resumed take reads RECOVERED. */
+function renderTakeChip(resumed) {
+  const status = snapshot?.take.status;
+  const [tone, word] =
+    status === 'held' ? ['standby', 'held']
+    : status === 'sealed' ? ['unknown', 'sealed']
+    : resumed ? ['recovered', 'recovered']
+    : ['go', status ?? 'unknown'];
+  $('take-chip').replaceWith(Object.assign(chip(tone, word), { id: 'take-chip' }));
 }
 
 $('hold-btn').addEventListener('click', () => {
@@ -141,7 +162,14 @@ $('hold-btn').addEventListener('click', () => {
 });
 $('hold-confirm').addEventListener('click', async () => {
   const reason = $('hold-reason').value.trim();
-  if (!reason) return;
+  if (!reason) {
+    $('hold-reason').setAttribute('aria-invalid', 'true');
+    $('action-status').textContent = 'Write the hold reason first.';
+    $('action-status').className = 'status-line error';
+    $('hold-reason').focus();
+    return;
+  }
+  $('hold-reason').removeAttribute('aria-invalid');
   await send('HOLD', undefined, { reason });
 });
 $('skip-confirm').addEventListener('click', async () => {

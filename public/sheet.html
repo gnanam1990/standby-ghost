@@ -3,29 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Calling sheet</title>
+  <meta name="color-scheme" content="light dark">
+  <title>Calling sheet — Standby Ghost</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header class="no-print">
-  <h1>Standby Ghost — calling sheet</h1>
+<header class="topbar no-print">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-light" aria-hidden="true"></span><span class="brand-name">Standby Ghost</span><span class="brand-tag">Prompt book</span></a>
+    <nav class="topnav" aria-label="Pages"><a href="/">Productions</a><span aria-current="page">Calling sheet</span></nav>
+  </div>
 </header>
-<main>
-  <section>
-    <h2 id="sheet-title">Calling sheet</h2>
-    <p class="muted small" id="sheet-meta"></p>
-    <p class="muted small" id="sheet-changes"></p>
-    <table id="sheet-table">
-      <thead><tr><th>#</th><th>Cue</th><th>Lane</th><th>Trigger</th><th>After</th><th>Label</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <div class="row no-print" style="margin-top:.75rem">
-      <button class="primary" onclick="window.print()">Print</button>
+<main class="page">
+  <section class="hero" aria-labelledby="sheet-title">
+    <div class="hero-split">
+      <div class="hero-copy">
+        <p class="overline">Calling sheet</p>
+        <h1 class="hero-title" id="sheet-title">Calling sheet</h1>
+        <p class="hero-meta mono" id="sheet-meta"></p>
+      </div>
+      <div class="hero-row no-print">
+        <button class="primary" id="print-btn">Print</button>
+      </div>
+    </div>
+  </section>
+  <section aria-labelledby="order-h">
+    <div class="card-head">
+      <h2 id="order-h">Calling order</h2>
+      <p class="muted small" id="sheet-changes"></p>
+    </div>
+    <div class="table-scroll">
+      <table id="sheet-table" class="sheet stack-sm">
+        <caption class="sr-only">Cues in calling order, numbered down the margin</caption>
+        <thead><tr><th class="cue-no" scope="col">#</th><th scope="col">Cue</th><th scope="col">Lane</th><th scope="col">Trigger</th><th scope="col">After</th><th scope="col">Label</th></tr></thead>
+        <tbody></tbody>
+      </table>
     </div>
   </section>
 </main>
 <script type="module">
 import { api } from '/api.js';
+import { cell, chip, laneTag, marginCell } from '/cue.js';
+document.getElementById('print-btn').addEventListener('click', () => window.print());
 const q = new URLSearchParams(location.search);
 const rev = q.get('rev');
 const prod = q.get('prod');
@@ -50,11 +71,17 @@ if (!ok) {
   r.callingOrder.forEach((id, i) => {
     const c = byId.get(id);
     const tr = document.createElement('tr');
-    for (const v of [i + 1, c.id, c.lane, c.trigger, c.deps.join(', ') || '—', c.label]) {
-      const td = document.createElement('td');
-      td.textContent = String(v);
-      tr.append(td);
-    }
+    const changed = ch.changed.includes(id) || ch.added.includes(id);
+    if (changed) tr.className = 'is-changed';
+    tr.append(
+      marginCell(i + 1),
+      cell(c.id, 'Cue', 'cue-id'),
+      cell(laneTag(c.lane), 'Lane'),
+      cell(c.trigger, 'Trigger'),
+      cell(c.deps.join(', ') || '—', 'After'),
+      cell(c.label, 'Label'),
+    );
+    if (changed) tr.lastChild.append(' ', chip('recovered', ch.added.includes(id) ? 'added' : 'changed'));
     tbody.append(tr);
   });
 }
