@@ -3,66 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Standby Ghost</title>
+  <meta name="color-scheme" content="light dark">
+  <title>Standby Ghost — prompt book</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header>
-  <h1>Standby Ghost</h1>
-  <p>Rehearse the missed entrance. Find the first wrong cue. Hand the crew a corrected sheet.</p>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-light" aria-hidden="true"></span><span class="brand-name">Standby Ghost</span><span class="brand-tag">Prompt book</span></a>
+    <nav class="topnav" aria-label="Pages"><a href="/" aria-current="page">Productions</a></nav>
+  </div>
 </header>
-<main>
-  <section aria-labelledby="prod-h">
-    <h2 id="prod-h">Productions</h2>
-    <div class="row">
-      <div>
-        <label for="prod-name">New production name</label>
-        <input id="prod-name" type="text" maxlength="120" autocomplete="off">
+<main class="page">
+  <section class="hero" aria-labelledby="page-h">
+    <div class="hero-split">
+      <div class="hero-copy">
+        <p class="overline">Multi-desk rehearsal · cue recovery</p>
+        <h1 class="hero-title" id="page-h">Rehearse the missed entrance.</h1>
+        <p class="hero-sub">Find the first wrong cue in a take, see what the record cannot show, and hand the crew a corrected calling sheet.</p>
       </div>
-      <div>
-        <label for="prod-demo">Visibility</label>
-        <select id="prod-demo">
-          <option value="private" selected>private (owner + room roles)</option>
-          <option value="demo">public demo (judge-readable)</option>
-        </select>
-      </div>
-      <button id="prod-create" class="primary">Create production</button>
+      <ul class="cue-key" aria-label="Cue lights used on every page">
+        <li><span class="cue-chip" data-cue="standby">Standby</span></li>
+        <li><span class="cue-chip" data-cue="go">Go</span></li>
+        <li><span class="cue-chip" data-cue="missed">Missed</span></li>
+        <li><span class="cue-chip" data-cue="recovered">Recovered</span></li>
+      </ul>
     </div>
-    <p class="status-line" id="prod-status" role="status" aria-live="polite"></p>
-    <ul class="plain" id="prod-list"></ul>
   </section>
 
-  <section aria-labelledby="import-h" id="import-section" hidden>
-    <h2 id="import-h">Script revisions — <span id="import-prod-name"></span></h2>
-    <ul class="plain" id="rev-list"></ul>
-    <h3>Import a scene (CSV: cue_id,lane,label,after,trigger)</h3>
-    <label for="csv-title">Revision title</label>
-    <input id="csv-title" type="text" maxlength="120">
-    <label for="csv-file">CSV file</label>
-    <input id="csv-file" type="file" accept=".csv,text/csv">
-    <label for="csv-text">or paste CSV</label>
-    <textarea id="csv-text" spellcheck="false"></textarea>
-    <div class="row" style="margin-top:.5rem">
-      <button id="csv-import" class="primary">Import as new revision</button>
-    </div>
-    <p class="status-line" id="csv-status" role="status" aria-live="polite"></p>
-    <ul class="error-list" id="csv-errors"></ul>
-  </section>
+  <div class="layout">
+    <div class="col-main stack">
+      <section aria-labelledby="prod-h">
+        <div class="card-head"><h2 id="prod-h">Productions</h2></div>
+        <div class="form-grid cols-3">
+          <label for="prod-name">New production name
+            <input id="prod-name" type="text" maxlength="120" autocomplete="off">
+          </label>
+          <label for="prod-demo">Visibility
+            <select id="prod-demo">
+              <option value="private" selected>private (owner + room roles)</option>
+              <option value="demo">public demo (judge-readable)</option>
+            </select>
+          </label>
+          <button id="prod-create" class="primary">Create production</button>
+        </div>
+        <p class="status-line" id="prod-status" role="status" aria-live="polite"></p>
+        <ul class="plain rows" id="prod-list"></ul>
+      </section>
 
-  <section aria-labelledby="preview-h" id="preview-section" hidden>
-    <h2 id="preview-h">Calling order preview</h2>
-    <p class="muted small" id="preview-meta"></p>
-    <table id="preview-table">
-      <thead><tr><th>#</th><th>Cue</th><th>Lane</th><th>Trigger</th><th>After</th><th>Label</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <div class="row" style="margin-top:.75rem">
-      <a id="export-link" href="#" download>Download calling sheet (CSV)</a>
-      <a id="sheet-link" href="#" target="_blank" rel="noopener">Printable sheet</a>
-      <button id="room-create">Create rehearsal room from this revision</button>
+      <section aria-labelledby="import-h" id="import-section" hidden>
+        <div class="card-head"><h2 id="import-h">Script revisions — <span id="import-prod-name"></span></h2></div>
+        <ul class="plain rows" id="rev-list"></ul>
+        <div class="panel">
+          <h3>Import a scene <span class="muted small">CSV: cue_id, lane, label, after, trigger</span></h3>
+          <div class="form-grid cols-2">
+            <label for="csv-title">Revision title
+              <input id="csv-title" type="text" maxlength="120">
+            </label>
+            <label for="csv-file">CSV file
+              <input id="csv-file" type="file" accept=".csv,text/csv">
+            </label>
+            <label for="csv-text" class="span-all">or paste CSV
+              <textarea id="csv-text" spellcheck="false"></textarea>
+            </label>
+          </div>
+          <div class="actions end">
+            <button id="csv-import" class="primary">Import as new revision</button>
+          </div>
+          <p class="status-line" id="csv-status" role="status" aria-live="polite"></p>
+          <ul class="error-list" id="csv-errors"></ul>
+        </div>
+      </section>
+
+      <section aria-labelledby="preview-h" id="preview-section" hidden>
+        <div class="card-head"><h2 id="preview-h">Calling order preview</h2></div>
+        <p class="section-note" id="preview-meta"></p>
+        <div class="table-scroll">
+          <table id="preview-table" class="sheet stack-sm">
+            <caption class="sr-only">Cues in calling order, numbered down the margin</caption>
+            <thead><tr><th class="cue-no" scope="col">#</th><th scope="col">Cue</th><th scope="col">Lane</th><th scope="col">Trigger</th><th scope="col">After</th><th scope="col">Label</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="actions">
+          <a id="export-link" href="#" download>Download calling sheet (CSV)</a>
+          <a id="sheet-link" href="#" target="_blank" rel="noopener">Printable sheet</a>
+          <button id="room-create" class="primary push">Create rehearsal room from this revision</button>
+        </div>
+        <p class="status-line" id="room-status" role="status" aria-live="polite"></p>
+      </section>
     </div>
-    <p class="status-line" id="room-status" role="status" aria-live="polite"></p>
-  </section>
+
+    <aside class="col-side stack" aria-labelledby="how-h">
+      <section>
+        <h2 id="how-h">From take to corrected sheet</h2>
+        <ol class="steps">
+          <li><span class="cue-no" aria-hidden="true">1</span><span><strong>Import the scene.</strong> A CSV becomes an immutable revision with a calling order.</span></li>
+          <li><span class="cue-no" aria-hidden="true">2</span><span><strong>Seat the desks.</strong> Invite the caller, sound and lights desks to a room.</span></li>
+          <li><span class="cue-no" aria-hidden="true">3</span><span><strong>Run a take.</strong> Standby, GO and desk testimony land in one event log.</span></li>
+          <li><span class="cue-no" aria-hidden="true">4</span><span><strong>Review and recover.</strong> The replay names the first wrong cue; the owner approves a corrected sheet.</span></li>
+        </ol>
+      </section>
+    </aside>
+  </div>
 </main>
 <script type="module" src="/app.js"></script>
 </body>

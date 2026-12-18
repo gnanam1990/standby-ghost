@@ -1,0 +1,183 @@
+/*
+ * Standby Ghost design tokens: "the prompt book".
+ *
+ * Every colour on every page and in the Ask island comes from this file.
+ * Component styles (styles.css, the island, page scripts) use var(--…) only.
+ *
+ * 60/30/10, closest palette-60-30-10 edition: Zypra (cool non-cream main,
+ * charcoal-slate second), with its orange accent swapped for one cue-light
+ * blue so the entry stays clear of the coral/cream look.
+ *   60  rehearsal-hall grey-blue page and surfaces
+ *   30  blackout ink: top bar, hero block, the calling margin
+ *   10  cue-light blue: primary button, focus ring, the brand cue light
+ * Status colours are separate from the trio and always come with an icon
+ * and a word (STANDBY, GO, MISSED, RECOVERED, NO RECORD).
+ *
+ * Light is the default; "blackout" dark follows prefers-color-scheme, so the
+ * theme is set by CSS before first paint with no script.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* trio */
+  --main: #e3e8ee;
+  --second: #18202a;
+  --accent: #1f5fd6;
+
+  /* surfaces (60) */
+  --surface-canvas: #e3e8ee;
+  --surface-panel: #f5f7fa;
+  --surface-subtle: #ebeff3;
+  --surface-hover: #e6ebf1;
+  --surface-selected: #dde6f6;
+  --surface-input: #fbfcfd;
+
+  /* text */
+  --text-primary: #18202a;
+  --text-secondary: #46515e;
+  --text-muted: #556170;
+
+  /* lines */
+  --border-subtle: #d3dae2;
+  --border-default: #c3ccd6;
+  --border-control: #737f8d;
+
+  /* blackout block (30): top bar, hero, calling margin */
+  --ink-bg: #18202a;
+  --ink-raised: #232c37;
+  --ink-line: #36414e;
+  --ink-text: #eef2f6;
+  --ink-muted: #aab5c2;
+
+  /* accent (10) */
+  --action-primary: #1f5fd6;
+  --action-primary-hover: #1a50b5;
+  --on-action-primary: #ffffff;
+  --focus-ring: #1f5fd6;
+  --cue-light: #3d7bff;
+
+  /* status: text colour, quiet tint, edge */
+  --status-standby: #8a5300;
+  --tint-standby: #fbeed3;
+  --edge-standby: #d9a441;
+  --status-go: #16703d;
+  --tint-go: #dcf0e3;
+  --edge-go: #5fb37f;
+  --status-missed: #b0261c;
+  --tint-missed: #f9e0dc;
+  --edge-missed: #e07a6e;
+  --status-recovered: #0a6b6f;
+  --tint-recovered: #d7eeee;
+  --edge-recovered: #4fa9a8;
+  --status-unknown: #4c5866;
+  --tint-unknown: #e3e7ec;
+  --edge-unknown: #9aa5b2;
+
+  /* type */
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-numeral: "Bahnschrift SemiCondensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --text-12: 0.75rem;
+  --text-13: 0.8125rem;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-18: 1.125rem;
+  --text-20: 1.25rem;
+  --text-28: 1.75rem;
+  --text-hero: clamp(1.75rem, 3.2vw, 2.75rem);
+
+  /* spacing: 4/8 scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* radius */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-hero: 16px;
+  --radius-pill: 999px;
+
+  /* layout */
+  --page-max: 1280px;
+  --page-wide: 1440px;
+  --page-pad: 16px;
+  --gap: 16px;
+  --target: 44px;
+  --margin-col: 56px;
+
+  /* motion */
+  --dur-press: 120ms;
+  --dur-pop: 170ms;
+  --dur-exit: 130ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* elevation */
+  --shadow-card: 0 1px 2px rgb(24 32 42 / 0.06), 0 1px 1px rgb(24 32 42 / 0.04);
+}
+
+@media (min-width: 768px) {
+  :root { --page-pad: 24px; }
+}
+@media (min-width: 1024px) {
+  :root { --gap: 24px; --page-pad: 32px; }
+}
+@media (pointer: fine) {
+  :root { --target: 40px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --main: #0e1217;
+    --second: #e3e8ee;
+    --accent: #78a6ff;
+
+    --surface-canvas: #0e1217;
+    --surface-panel: #161b22;
+    --surface-subtle: #1b2129;
+    --surface-hover: #202731;
+    --surface-selected: #1d2a40;
+    --surface-input: #11161c;
+
+    --text-primary: #e3e8ee;
+    --text-secondary: #b8c2cd;
+    --text-muted: #9ba6b3;
+
+    --border-subtle: #232a33;
+    --border-default: #2e3743;
+    --border-control: #6b7787;
+
+    --ink-bg: #1b222c;
+    --ink-raised: #252e3a;
+    --ink-line: #3a4553;
+    --ink-text: #f0f3f7;
+    --ink-muted: #aeb9c6;
+
+    --action-primary: #78a6ff;
+    --action-primary-hover: #95b9ff;
+    --on-action-primary: #0a1426;
+    --focus-ring: #78a6ff;
+    --cue-light: #78a6ff;
+
+    --status-standby: #e8b45a;
+    --tint-standby: #2d2414;
+    --edge-standby: #8a6a2c;
+    --status-go: #64cd92;
+    --tint-go: #13281c;
+    --edge-go: #2f7a4f;
+    --status-missed: #ff8d82;
+    --tint-missed: #331a19;
+    --edge-missed: #8f3f37;
+    --status-recovered: #5ccbc8;
+    --tint-recovered: #102a2a;
+    --edge-recovered: #2c7876;
+    --status-unknown: #a9b4c1;
+    --tint-unknown: #1f262f;
+    --edge-unknown: #4b5664;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+}

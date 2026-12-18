@@ -83,7 +83,7 @@ SG_DB=./data/demo.db npm start                 # open a printed review link
 ```
 
 Replay mode needs no key: the route streams a code-built program and the
-page shows a **Replay layout** badge. For live mode set `THESYS_API_KEY` and
+page shows a **Replay · code-built screen** badge. For live mode set `THESYS_API_KEY` and
 `MODEL_NAME` (optional `MODEL_BASE_URL`, default `https://api.thesys.dev/v1`).
 `SG_ASK_MODE=replay` forces replay mode even with a key.
 

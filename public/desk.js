@@ -1,5 +1,6 @@
 import { api, sessionForTake } from '/api.js';
 import { outboxDecision, loadOutbox, saveOutbox, upsert } from '/outbox.js';
+import { cell, chip, emptyItem, marginCell, rowItem } from '/cue.js';
 
 const $ = (id) => document.getElementById(id);
 const takeId = new URLSearchParams(location.search).get('take');
@@ -35,12 +36,17 @@ async function init() {
   renderOutbox();
 }
 
+function setConn(text, isOnline) {
+  $('conn').textContent = text;
+  $('conn').dataset.online = String(isOnline);
+}
+
 function connect() {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?session=${session}`);
   ws.addEventListener('open', async () => {
     online = true;
-    $('conn').textContent = 'connected';
+    setConn('connected', true);
     ws.send(JSON.stringify({ type: 'subscribe', takeId, after: lastSeq }));
     await refresh();
     flushOutbox();
@@ -57,7 +63,7 @@ function connect() {
   });
   ws.addEventListener('close', () => {
     online = false;
-    $('conn').textContent = 'offline — actions queue locally';
+    setConn('offline — actions queue locally', false);
     setTimeout(connect, 1500);
   });
   ws.addEventListener('error', () => ws.close());
@@ -66,7 +72,7 @@ function connect() {
 // real network drops fire window events even when the socket lingers
 window.addEventListener('offline', () => {
   online = false;
-  $('conn').textContent = 'offline — actions queue locally';
+  setConn('offline — actions queue locally', false);
   ws?.close();
 });
 window.addEventListener('online', () => connect());
@@ -94,6 +100,7 @@ function renderAck() {
   $('standby-line').textContent = c
     ? `Standby: ${c.id} — ${c.label}`
     : 'No standby in your lane.';
+  $('standby-chip').replaceWith(Object.assign(chip(c ? 'standby' : 'wait', c ? 'standby' : 'clear'), { id: 'standby-chip' }));
   const sealed = snapshot?.take.status === 'sealed';
   // Reachable while offline too: postCommand queues into the outbox.
   $('ack-btn').disabled = !c || sealed;
@@ -179,15 +186,14 @@ function renderOutbox() {
   const list = $('outbox-list');
   list.replaceChildren();
   if (!outbox.length) {
-    const li = document.createElement('li');
-    li.textContent = 'Empty — actions appear here with their delivery state.';
-    list.append(li);
+    list.append(emptyItem('Empty — actions appear here with their delivery state.'));
     return;
   }
   for (const e of outbox) {
-    const li = document.createElement('li');
-    const label = `${e.kind}${e.cueId ? ' ' + e.cueId : ''} — ${e.state}${e.detail ? ` (${e.detail})` : ''}`;
-    li.textContent = label;
+    const li = rowItem({
+      title: `${e.kind}${e.cueId ? ' ' + e.cueId : ''} — ${e.state}`,
+      meta: e.detail ? `(${e.detail})` : '',
+    });
     if (e.state === 'reconfirm') {
       const btn = document.createElement('button');
       btn.textContent = 'Reconfirm & send';
@@ -198,7 +204,7 @@ function renderOutbox() {
         save();
         await sendEntry(e);
       });
-      li.append(' ', btn);
+      li.append(btn);
     }
     list.append(li);
   }
@@ -210,11 +216,13 @@ async function renderLog() {
   tbody.replaceChildren();
   for (const e of data?.events ?? []) {
     const tr = document.createElement('tr');
-    for (const v of [e.seq, e.epoch, `${e.actorName} (${e.actorRole})`, e.kind, e.cueId ?? '—']) {
-      const td = document.createElement('td');
-      td.textContent = String(v);
-      tr.append(td);
-    }
+    tr.append(
+      marginCell(e.seq),
+      cell(e.epoch, 'Epoch', 'num'),
+      cell(`${e.actorName} (${e.actorRole})`, 'Actor'),
+      cell(e.kind, 'Kind'),
+      cell(e.cueId ?? '—', 'Cue', 'cue-id'),
+    );
     tbody.append(tr);
   }
 }

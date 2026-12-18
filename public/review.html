@@ -3,74 +3,135 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Rehearsal review — Standby Ghost</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header>
-  <h1>Standby Ghost — rehearsal review</h1>
-  <p id="review-sub"></p>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-light" aria-hidden="true"></span><span class="brand-name">Standby Ghost</span><span class="brand-tag">Prompt book</span></a>
+    <nav class="topnav" aria-label="Pages"><a href="/">Productions</a><span aria-current="page">Review</span></nav>
+  </div>
 </header>
-<main>
-  <section aria-labelledby="ask-h" id="ask-section" hidden>
-    <h2 id="ask-h">Ask about this take</h2>
-    <div id="ask-root"></div>
-  </section>
-
-  <section aria-labelledby="overlay-h">
-    <h2 id="overlay-h">Ghost overlay — planned vs actual</h2>
-    <p class="muted small">Dashed track: planned calling order. Solid track: what was actually recorded.
-    The hatched marker shows the earliest recorded divergence.</p>
-    <div id="timeline" role="img" aria-label="Timeline of planned and recorded cue order"></div>
-    <div id="divergence-panel" class="panel" tabindex="0" aria-live="polite">
-      <h3>First divergence</h3>
-      <p id="divergence-text">None recorded.</p>
-      <ul class="plain" id="divergence-gaps"></ul>
+<main class="page wide">
+  <!-- Answer first: what went wrong in the take, and the way back on book. -->
+  <section class="hero" id="divergence-panel" tabindex="0" aria-live="polite" aria-labelledby="verdict-h">
+    <div class="hero-split">
+      <div class="hero-copy">
+        <div class="hero-row">
+          <p class="overline">Rehearsal review · first divergence</p>
+          <p class="hero-meta" id="review-sub"></p>
+        </div>
+        <div class="hero-row">
+          <span class="cue-chip" data-cue="wait" id="verdict-chip">loading</span>
+        </div>
+        <h1 class="hero-title" id="verdict-h">Reading the take…</h1>
+        <p class="hero-sub" id="divergence-text">None recorded.</p>
+        <ul class="plain" id="divergence-gaps" aria-label="What the record cannot show"></ul>
+      </div>
+      <div class="hero-copy hero-aside" id="recovery" hidden>
+        <div class="hero-figure"><b id="verdict-figure">—</b><span id="verdict-figure-label"></span></div>
+        <p class="overline">Back on book</p>
+        <div class="hero-row"><span class="cue-chip" data-cue="recovered" id="recovery-chip">recovery</span></div>
+        <p class="hero-meta" id="recovery-text"></p>
+      </div>
     </div>
   </section>
 
-  <section aria-labelledby="table-h">
-    <h2 id="table-h">Linear comparison (same information)</h2>
-    <table id="compare-table">
-      <thead><tr><th>Cue</th><th>Lane</th><th>Planned position</th><th>Observed at seq</th><th>Note</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <p id="table-divergence" class="status-line"></p>
-  </section>
-
-  <section aria-labelledby="unresolved-h">
-    <h2 id="unresolved-h">Unobserved outcomes</h2>
-    <p class="muted small">An absent observation does not prove a physical action failed — it is an evidence gap.</p>
-    <ul class="plain" id="unresolved-list"></ul>
-  </section>
-
-  <section aria-labelledby="compare-h" id="compare-section" hidden>
-    <h2 id="compare-h">Compare takes</h2>
-    <label>Other take in this room <select id="compare-other"></select></label>
-    <button id="compare-btn">Compare</button>
-    <table id="compare-result" hidden>
-      <thead><tr><th></th><th>Take</th><th>Revision</th><th>Status</th><th>Events</th><th>First divergence</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </section>
-
-  <section aria-labelledby="handoff-h" id="handoff-section" hidden>
-    <h2 id="handoff-h">Hand off — reviewed revision</h2>
-    <p class="muted small">Owner credentials required. Edit the corrected CSV, record the
-    crew's approval, and create a new immutable revision. The take above keeps its
-    original pinned revision.</p>
-    <label>Title <input id="rev-title" type="text" maxlength="120"></label>
-    <label>Corrected CSV <textarea id="rev-csv" spellcheck="false" rows="10"></textarea></label>
-    <label>Approval note <input id="rev-note" type="text" maxlength="500"
-      placeholder="e.g. SM approved: move S1 after L1 on the recovery pass"></label>
-    <button id="rev-create" class="primary">Create reviewed revision</button>
-    <p class="status-line" id="rev-status" role="status" aria-live="polite"></p>
-    <div id="rev-done" hidden>
-      <a id="rev-export" href="#">Download corrected calling sheet (CSV)</a>
-      <button id="repin-btn">Repin room to this revision</button>
-      <p class="status-line" id="repin-status" role="status" aria-live="polite"></p>
+  <details class="alert" id="gap-alert" hidden>
+    <summary>
+      <span class="cue-chip" data-cue="standby">evidence gap</span>
+      <span class="alert-text" id="gap-summary"></span>
+      <span class="more">View details</span>
+    </summary>
+    <div class="alert-body">
+      <p class="small muted">An absent observation does not prove a physical action failed — it is an evidence gap.</p>
+      <h2 class="sr-only" id="unresolved-h">Unobserved outcomes</h2>
+      <ul class="plain" id="unresolved-list" aria-labelledby="unresolved-h"></ul>
     </div>
-  </section>
+  </details>
+
+  <div class="kpis" id="kpis" aria-label="Take in figures" hidden>
+    <div class="kpi"><span class="overline">Cues planned</span><span class="kpi-value" id="kpi-planned">—</span><span class="kpi-note">in the pinned calling order</span></div>
+    <div class="kpi"><span class="overline">Cues recorded</span><span class="kpi-value" id="kpi-recorded">—</span><span class="kpi-note">with desk or caller testimony</span></div>
+    <div class="kpi"><span class="overline">Without a record</span><span class="kpi-value" id="kpi-unresolved">—</span><span class="kpi-note">evidence gaps, not failures</span></div>
+  </div>
+
+  <div class="layout wide">
+    <div class="col-main stack">
+      <section aria-labelledby="overlay-h">
+        <div class="card-head">
+          <h2 id="overlay-h">Cue sheet — planned vs recorded</h2>
+          <ul class="cue-key" aria-label="Cue lights">
+            <li><span class="cue-chip" data-cue="go">recorded</span></li>
+            <li><span class="cue-chip" data-cue="missed">first divergence</span></li>
+            <li><span class="cue-chip" data-cue="unknown">not observed</span></li>
+          </ul>
+        </div>
+        <p class="section-note">Ghost overlay: the dashed track is the planned calling order, the solid track is what the desks recorded. The hatched marker is the earliest recorded divergence.</p>
+        <div id="timeline" role="img" aria-label="Timeline of planned and recorded cue order"></div>
+        <h3 id="table-h">Linear comparison (same information)</h3>
+        <div class="table-scroll">
+          <table id="compare-table" class="sheet stack-sm" aria-labelledby="table-h">
+            <thead><tr><th class="cue-no" scope="col">#</th><th scope="col">Cue</th><th scope="col">Lane</th><th scope="col">Observed at seq</th><th scope="col">Note</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="table-divergence" class="status-line small"></p>
+      </section>
+
+    </div>
+
+    <div class="col-side stack">
+      <section aria-labelledby="ask-h" id="ask-section" hidden>
+        <div class="card-head"><h2 id="ask-h">Ask about this take</h2></div>
+        <div id="ask-root"></div>
+      </section>
+
+      <section aria-labelledby="compare-h" id="compare-section" hidden>
+        <h2 id="compare-h">Compare takes</h2>
+        <div class="form-grid cols-2">
+          <label>Other take in this room <select id="compare-other"></select></label>
+          <button id="compare-btn">Compare</button>
+        </div>
+        <div class="table-scroll">
+          <table id="compare-result" hidden>
+            <caption class="sr-only">This take beside the other take</caption>
+            <thead><tr><th scope="col"></th><th scope="col">Take</th><th scope="col">Revision</th><th scope="col">Status</th><th scope="col" class="num">Events</th><th scope="col">First divergence</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="col-full" aria-labelledby="handoff-h" id="handoff-section" hidden>
+      <div class="card-head">
+        <h2 id="handoff-h">Hand off — reviewed revision</h2>
+        <span class="cue-chip" data-cue="recovered">owner</span>
+      </div>
+      <p class="section-note">Owner credentials required. Edit the corrected CSV, record the
+      crew's approval, and create a new immutable revision. The take above keeps its
+      original pinned revision.</p>
+      <div class="form-grid cols-2">
+        <label>Title <input id="rev-title" type="text" maxlength="120"></label>
+        <label>Approval note <input id="rev-note" type="text" maxlength="500"
+          placeholder="e.g. SM approved: move S1 after L1 on the recovery pass"></label>
+        <label class="span-all">Corrected CSV <textarea id="rev-csv" spellcheck="false" rows="8"></textarea></label>
+      </div>
+      <div class="actions end">
+        <button id="rev-create" class="primary">Create reviewed revision</button>
+      </div>
+      <p class="status-line" id="rev-status" role="status" aria-live="polite"></p>
+      <div id="rev-done" class="actions" hidden>
+        <a id="rev-export" href="#">Download corrected calling sheet (CSV)</a>
+        <button id="repin-btn">Repin room to this revision</button>
+        <p class="status-line" id="repin-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </div>
 </main>
 <script type="module" src="/review.js"></script>
 <script type="module" src="/ask/ask.js"></script>

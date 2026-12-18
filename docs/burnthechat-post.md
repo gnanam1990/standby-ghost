@@ -24,7 +24,7 @@ Record with the seeded synthetic demo (`npm run seed:demo`), owner link, on the 
 | 17–28 s | Ask: **Planned versus what happened** → timeline table | "A different question gets a different screen: the planned order against what the crew recorded." |
 | 28–37 s | Ask: **What couldn't you observe?** → evidence gaps + unobserved outcomes | "And what the record can't show. A missing observation is a gap, not proof of failure." |
 | 37–47 s | Ask: **Fix the calling sheet** → proposed sheet; click **Open in the revision form**; the existing form fills, cursor in the approval note | "It proposes a corrected sheet by a fixed rule. The button only fills my existing form. Nothing is saved until I approve it." |
-| 47–55 s | Zoom on the **Replay layout** badge and "Proposal · not saved" | "The model can't drive sound or lights, can't save, and can't blame anyone. Replay is labelled as replay." |
+| 47–55 s | Zoom on the **Replay · code-built screen** badge and "Proposal · not saved" | "The model can't drive sound or lights, can't save, and can't blame anyone. Replay is labelled as replay." |
 | 55–60 s | Repo link on screen | "standby-ghost on GitHub. OpenUI picks the screen; the replay supplies every fact." |
 
 ## Before posting

@@ -73,7 +73,7 @@ test('owner asks: replay screens differ per question, and the only action fills 
   await section.getByRole('button', { name: 'Which cue went wrong at the entrance?' }).click();
   await expect(answer.getByRole('group', { name: 'First wrong cue' })).toBeVisible();
   await expect(answer.getByTestId('ask-explanation')).toContainText('preceded its required predecessor S1');
-  await expect(page.getByTestId('ask-mode')).toContainText('Replay layout');
+  await expect(page.getByTestId('ask-mode')).toContainText('Replay · code-built screen');
 
   await section.getByRole('button', { name: "What couldn't you observe?" }).click();
   await expect(answer.getByRole('group', { name: 'Evidence gaps' })).toBeVisible();
@@ -86,7 +86,7 @@ test('owner asks: replay screens differ per question, and the only action fills 
   const sheet = answer.getByRole('group', { name: 'Proposed corrected calling sheet' });
   await expect(sheet).toContainText('Proposal · not saved');
   // the button stays disabled until the program is final and validated
-  await expect(page.getByTestId('ask-mode')).toContainText('Replay layout');
+  await expect(page.getByTestId('ask-mode')).toContainText('Replay · code-built screen');
   await sheet.getByRole('button', { name: 'Open in the revision form' }).click();
 
   // the action only loads the proposal into the existing owner form

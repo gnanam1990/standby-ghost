@@ -1,4 +1,5 @@
 import { api } from '/api.js';
+import { cell, chip, emptyItem, laneTag, marginCell, rowItem } from '/cue.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { production: null, ownerToken: null };
@@ -29,24 +30,21 @@ async function loadProductions() {
   list.replaceChildren();
   // productions this browser created (credentials live in sessionStorage)
   for (const p of myProductions()) {
-    const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.textContent = `Open ${p.name}`;
     btn.addEventListener('click', () => openProduction(p));
-    li.append(`${p.name} `, btn);
-    list.append(li);
+    list.append(rowItem({ title: p.name, meta: 'owner on this browser', actions: [btn] }));
   }
   // public demo directory
   const { data } = await api('GET', '/api/productions');
   for (const p of data?.productions ?? []) {
     if (myProductions().some((x) => x.id === p.id)) continue;
-    const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.textContent = `Open ${p.name}`;
     btn.addEventListener('click', () => openProduction(p));
-    li.append(`${p.name} (public demo) `, btn);
-    list.append(li);
+    list.append(rowItem({ title: p.name, meta: 'public demo', actions: [btn] }));
   }
+  if (!list.children.length) list.append(emptyItem('No productions yet. Name one above to start a prompt book.'));
 }
 
 async function openProduction(p) {
@@ -63,20 +61,18 @@ async function loadRevisions() {
   const list = $('rev-list');
   list.replaceChildren();
   for (const r of data?.revisions ?? []) {
-    const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.textContent = 'Preview calling order';
     btn.addEventListener('click', () => previewRevision(r.id));
-    li.append(
-      `R${r.seq} · ${r.title} · ${r.cueCount} cues · digest ${r.digest.slice(0, 12)}… `,
-      btn,
-    );
-    list.append(li);
+    list.append(rowItem({
+      lead: [chip('wait', `R${r.seq}`)],
+      title: r.title,
+      meta: `${r.cueCount} cues · digest ${r.digest.slice(0, 12)}…`,
+      actions: [btn],
+    }));
   }
   if (!(data?.revisions ?? []).length) {
-    const li = document.createElement('li');
-    li.textContent = 'No script revisions yet. Import the authorized scene CSV below.';
-    list.append(li);
+    list.append(emptyItem('No script revisions yet. Import the authorized scene CSV below.'));
   }
 }
 
@@ -93,12 +89,14 @@ async function previewRevision(id) {
   rev.callingOrder.forEach((cueId, i) => {
     const c = byId.get(cueId);
     const tr = document.createElement('tr');
-    const cells = [i + 1, c.id, c.lane, c.trigger, c.deps.join(', ') || '—', c.label];
-    for (const v of cells) {
-      const td = document.createElement('td');
-      td.textContent = String(v);
-      tr.append(td);
-    }
+    tr.append(
+      marginCell(i + 1),
+      cell(c.id, 'Cue', 'cue-id'),
+      cell(laneTag(c.lane), 'Lane'),
+      cell(c.trigger, 'Trigger'),
+      cell(c.deps.join(', ') || '—', 'After'),
+      cell(c.label, 'Label'),
+    );
     tbody.append(tr);
   });
   $('export-link').dataset.rev = id;

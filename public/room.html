@@ -3,60 +3,85 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Rehearsal room — Standby Ghost</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header>
-  <h1>Standby Ghost</h1>
-  <p id="room-sub">Rehearsal room</p>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-light" aria-hidden="true"></span><span class="brand-name">Standby Ghost</span><span class="brand-tag">Prompt book</span></a>
+    <nav class="topnav" aria-label="Pages"><a href="/">Productions</a><span aria-current="page">Room</span></nav>
+  </div>
 </header>
-<main>
-  <section aria-labelledby="me-h">
-    <h2 id="me-h">Your seat</h2>
-    <p id="me-line">Not joined on this browser.</p>
-  </section>
-
-  <section aria-labelledby="roster-h">
-    <h2 id="roster-h">Roster</h2>
-    <table id="roster-table">
-      <thead><tr><th>Name</th><th>Role</th><th>Gen</th><th>Status</th><th class="owner-only">Actions</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <h3>Open invitations</h3>
-    <ul class="plain" id="invite-list"></ul>
-  </section>
-
-  <section aria-labelledby="invite-h" id="invite-panel" class="owner-only" hidden>
-    <h2 id="invite-h">Issue invitation</h2>
-    <div class="row">
-      <div>
-        <label for="inv-role">Role</label>
-        <select id="inv-role">
-          <option value="caller">caller</option>
-          <option value="sound">sound</option>
-          <option value="lights">lights</option>
-        </select>
+<main class="page">
+  <section class="hero" aria-labelledby="page-h">
+    <div class="hero-split">
+      <div class="hero-copy">
+        <p class="overline">Rehearsal room</p>
+        <h1 class="hero-title" id="page-h">Seat the desks, run the take.</h1>
+        <p class="hero-sub" id="room-sub">Rehearsal room</p>
       </div>
-      <div>
-        <label for="inv-name">Crew name</label>
-        <input id="inv-name" type="text" maxlength="60">
+      <div class="hero-copy" aria-labelledby="me-h">
+        <h2 class="overline" id="me-h">Your seat</h2>
+        <p class="hero-meta" id="me-line">Not joined on this browser.</p>
       </div>
-      <div>
-        <label for="inv-ttl">Expires (minutes)</label>
-        <input id="inv-ttl" type="number" min="1" max="1440" value="60">
-      </div>
-      <button id="inv-create" class="primary">Create link</button>
     </div>
-    <p class="status-line" id="inv-status" role="status" aria-live="polite"></p>
   </section>
 
-  <section aria-labelledby="takes-h">
-    <h2 id="takes-h">Takes</h2>
-    <ul class="plain" id="take-list"></ul>
-    <button id="take-start" class="primary" hidden>Start take</button>
-    <p class="status-line" id="take-status" role="status" aria-live="polite"></p>
-  </section>
+  <div class="layout">
+    <div class="col-main stack">
+      <section aria-labelledby="takes-h">
+        <div class="card-head">
+          <h2 id="takes-h">Takes</h2>
+          <button id="take-start" class="primary" hidden>Start take</button>
+        </div>
+        <ul class="plain rows" id="take-list"></ul>
+        <p class="status-line" id="take-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section aria-labelledby="roster-h">
+        <div class="card-head"><h2 id="roster-h">Roster</h2></div>
+        <div class="table-scroll">
+          <table id="roster-table">
+            <caption class="sr-only">Crew seated in this room</caption>
+            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col" class="num">Gen</th><th scope="col">Status</th><th scope="col" class="owner-only">Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <aside class="col-side stack" aria-label="Invitations">
+      <section aria-labelledby="invite-h" id="invite-panel" class="owner-only" hidden>
+        <h2 id="invite-h">Issue invitation</h2>
+        <div class="form-grid">
+          <label for="inv-role">Role
+            <select id="inv-role">
+              <option value="caller">caller</option>
+              <option value="sound">sound</option>
+              <option value="lights">lights</option>
+            </select>
+          </label>
+          <label for="inv-name">Crew name
+            <input id="inv-name" type="text" maxlength="60">
+          </label>
+          <label for="inv-ttl">Expires (minutes)
+            <input id="inv-ttl" type="number" min="1" max="1440" value="60">
+          </label>
+          <button id="inv-create" class="primary">Create link</button>
+        </div>
+        <p class="status-line" id="inv-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section aria-labelledby="open-inv-h">
+        <h2 id="open-inv-h">Open invitations</h2>
+        <ul class="plain rows" id="invite-list"></ul>
+      </section>
+    </aside>
+  </div>
 </main>
 <script type="module" src="/room.js"></script>
 </body>
